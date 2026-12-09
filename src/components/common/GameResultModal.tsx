@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { Crown, Flame, ArrowRight, RotateCcw, Home } from 'lucide-react';
+import { Crown, ArrowRight, RotateCcw, Home } from 'lucide-react';
 import type { GameResultSnapshot, PlayersMap } from '../../games/types';
 import { fireConfetti } from '../../utils/confetti';
 import { BorderBeamCard } from './BorderBeamCard';
@@ -40,11 +40,6 @@ export function GameResultModal({
   const winnerAccent = isP1Winner ? '#D4A84B' : '#6B8CAE';
   const winnerTextHex = isP1Winner ? '#D4A84B' : '#93B5D6';
   const winnerSymbol = isP1Winner ? 'P1 ●' : 'P2 ◆';
-  const loserSymbol = loser.id === 'player1' ? 'P1 ●' : 'P2 ◆';
-  const showPenaltyVerdict =
-    !result.isTournamentMatch || result.isTournamentFinished;
-  const activePenaltyText =
-    penalty.trim().length > 0 ? penalty.trim() : '설정된 벌칙 없음';
 
   return (
     <div
@@ -161,29 +156,6 @@ export function GameResultModal({
             </div>
           </div>
 
-          {/* Prison Penalty Banner */}
-          <div
-            className={`mt-5 border p-4 ${
-              showPenaltyVerdict
-                ? 'border-[#C0392B]/70 bg-[#C0392B]/14'
-                : 'border-[#283044] bg-[#0B0D14]'
-            }`}
-          >
-            <div className="flex items-center gap-2 text-xs font-semibold text-[#E56B5E]">
-              <Flame
-                className="h-4 w-4 shrink-0 text-[#C0392B]"
-                aria-hidden="true"
-              />
-              <span>
-                {showPenaltyVerdict
-                  ? `감옥동 벌칙 확정 — 패자: ${loserSymbol} ${loser.name}`
-                  : '오늘의 감옥동 벌칙 (결승 최종 패자에게 적용)'}
-              </span>
-            </div>
-            <p className="mt-1.5 text-base font-bold text-[#F3F4F6]">
-              {activePenaltyText}
-            </p>
-          </div>
 
           {/* Actions */}
           <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">

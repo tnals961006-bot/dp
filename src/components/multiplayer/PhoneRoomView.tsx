@@ -3,7 +3,6 @@ import {
   AlertCircle,
   CheckCircle2,
   Crown,
-  Flame,
   LogOut,
   Send,
   Smartphone,
@@ -139,18 +138,6 @@ export function PhoneRoomView({ role, roomSync }: PhoneRoomViewProps) {
                 '공용 화면에서 게임을 시작하면 휴대폰 컨트롤러가 자동으로 전환됩니다.'}
             </p>
 
-            <div className="mt-4 border border-[#283044] bg-[#0B0D14] p-3.5 text-xs">
-              <div className="flex items-center gap-1.5 font-semibold text-[#FCA5A5]">
-                <Flame
-                  className="h-3.5 w-3.5 text-[#C0392B]"
-                  aria-hidden="true"
-                />
-                <span>오늘의 감옥동 벌칙</span>
-              </div>
-              <p className="mt-1 text-sm font-bold text-[#F3F4F6]">
-                {publicState.penalty || '설정된 벌칙 없음'}
-              </p>
-            </div>
           </div>
 
           <button
@@ -296,11 +283,6 @@ export function PhoneRoomView({ role, roomSync }: PhoneRoomViewProps) {
           <p className="font-mono text-xs tabular-nums text-[#B4BCCF]">
             최종 점수 {publicState.scores.p1} : {publicState.scores.p2}
           </p>
-          {publicState.winnerRole !== role && publicState.penalty && (
-            <p className="border border-[#C0392B] bg-[#C0392B]/15 px-3 py-2 text-xs font-semibold text-[#FCA5A5]">
-              감옥동 벌칙 확정: {publicState.penalty}
-            </p>
-          )}
           <p className="mt-2 text-xs text-[#8B93A7]">
             공용 화면(DISPLAY)에서 다음 게임을 시작하면 자동으로 전환됩니다.
           </p>

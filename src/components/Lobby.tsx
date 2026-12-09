@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import {
   Trophy,
-  Flame,
   RotateCcw,
   Volume2,
   VolumeX,
@@ -16,13 +15,10 @@ import type { GameId, PlayerId, PlayersMap, SoundEffects } from '../games/types'
 import type { ConnectionMode } from '../multiplayer/types';
 import type { UseRoomSyncResult } from '../hooks/useRoomSync';
 import type { ParsedRoomJoinQuery } from '../utils/qrJoin';
-import { PENALTY_PRESETS } from '../utils/tournament';
 import { BorderBeamCard } from './common/BorderBeamCard';
 import { PieceBadge } from './common/PieceBadge';
 import { BrandCrest, GameEmblem } from './common/GameEmblem';
 import { MultiplayerHub } from './multiplayer/MultiplayerHub';
-import { MatchHistoryPanel } from './MatchHistoryPanel';
-import type { MatchHistoryEntry } from '../utils/matchHistory';
 
 interface LobbyProps {
   players: PlayersMap;
@@ -37,8 +33,6 @@ interface LobbyProps {
   onUpdatePenalty: (penalty: string) => void;
   onSelectGame: (gameId: GameId) => void;
   onOpenFinalsSetup: () => void;
-  matchHistory?: readonly MatchHistoryEntry[];
-  onClearHistory?: () => void;
 }
 
 export function Lobby({
@@ -54,8 +48,6 @@ export function Lobby({
   onUpdatePenalty,
   onSelectGame,
   onOpenFinalsSetup,
-  matchHistory = [],
-  onClearHistory,
 }: LobbyProps) {
   const [confirmingReset, setConfirmingReset] = useState(false);
   const isInActiveRoom = Boolean(roomSync.roomCode && roomSync.role);
@@ -166,16 +158,15 @@ export function Lobby({
           />
         ) : (
           <>
-            {/* Top Row: Players Scoreboard & Prison Penalty */}
+            {/* Top Row: Players Scoreboard */}
             <section
-              aria-label="플레이어 현황 및 감옥동 벌칙"
-              className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-stretch"
+              aria-label="플레이어 현황"
+              className="grid grid-cols-1 gap-4"
             >
               {/* Player Piece Scoreboard with Luxury BorderBeamCard */}
               <BorderBeamCard
                 active
                 variant="gold"
-                className="lg:col-span-7"
                 innerClassName="flex flex-col justify-between p-4 sm:p-5"
               >
                 <div className="flex items-center justify-between gap-3">
@@ -280,64 +271,6 @@ export function Lobby({
                 </div>
               </BorderBeamCard>
 
-              {/* Prison Penalty Input Panel */}
-              <div className="flex flex-col justify-between border border-[#283044] bg-[#141824] p-5 lg:col-span-5">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <Flame
-                      className="h-4 w-4 shrink-0 text-[#C0392B]"
-                      aria-hidden="true"
-                    />
-                    <label
-                      htmlFor="prison-penalty-input"
-                      className="text-base font-bold text-[#F3F4F6] sm:text-lg"
-                    >
-                      오늘의 감옥동 벌칙
-                    </label>
-                  </div>
-                  <p className="mt-0.5 text-xs text-[#8B93A7]">
-                    게임 종료 시 패자에게 확정되는 내기 벌칙을 입력하세요
-                  </p>
-
-                  <input
-                    id="prison-penalty-input"
-                    type="text"
-                    value={penalty}
-                    maxLength={40}
-                    placeholder="예: 설거지, 야식 쏘기, 커피 사기"
-                    onChange={(event) => onUpdatePenalty(event.target.value)}
-                    className="mt-3.5 min-h-[46px] w-full border border-[#283044] bg-[#0B0D14] px-3.5 py-2.5 text-sm font-medium text-[#F3F4F6] placeholder:text-[#6B7280] transition-colors focus:border-[#C0392B] focus:outline-none"
-                  />
-                </div>
-
-                <div className="mt-4">
-                  <div className="text-[11px] font-medium text-[#8B93A7]">
-                    빠른 선택
-                  </div>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    {PENALTY_PRESETS.map((preset) => {
-                      const isActive = penalty === preset;
-                      return (
-                        <button
-                          key={preset}
-                          type="button"
-                          onClick={() => {
-                            sound.click();
-                            onUpdatePenalty(preset);
-                          }}
-                          className={`min-h-[36px] border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A84B] whitespace-nowrap ${
-                            isActive
-                              ? 'border-[#C0392B] bg-[#C0392B]/20 text-[#F3F4F6]'
-                              : 'border-[#283044] bg-[#0B0D14] text-[#B4BCCF] hover:border-[#4A5268] hover:text-[#F3F4F6]'
-                          }`}
-                        >
-                          {preset}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
             </section>
 
             {/* Bottom Section: 6-Game Selection Grid */}
@@ -425,13 +358,6 @@ export function Lobby({
                 ))}
               </div>
             </section>
-
-            <MatchHistoryPanel
-              history={matchHistory}
-              players={players}
-              sound={sound}
-              onClear={() => onClearHistory?.()}
-            />
           </>
         )}
       </main>

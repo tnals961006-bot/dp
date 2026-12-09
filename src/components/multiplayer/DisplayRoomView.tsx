@@ -4,7 +4,6 @@ import { QRCodeSVG } from 'qrcode.react';
 import {
   ArrowLeft,
   Crown,
-  Flame,
   LogOut,
   Play,
   QrCode,
@@ -287,32 +286,11 @@ export function DisplayRoomView({ roomSync, sound }: DisplayRoomViewProps) {
         </div>
       </div>
 
-      {/* Stage 1: DISPLAY LOBBY (Penalty + Game Picker + Launch) */}
+      {/* Stage 1: DISPLAY LOBBY (Game Picker + Launch) */}
       {publicState.stage === 'lobby' && (
         <div className="flex flex-1 flex-col gap-4 border border-[#283044] bg-[#141824] p-5">
           <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#283044] pb-4">
-            <div className="min-w-0 flex-1">
-              <label
-                htmlFor="mp-display-penalty"
-                className="flex items-center gap-1.5 text-xs font-bold text-[#F3F4F6]"
-              >
-                <Flame
-                  className="h-3.5 w-3.5 text-[#C0392B]"
-                  aria-hidden="true"
-                />
-                <span>오늘의 감옥동 벌칙 (실시간 동기화)</span>
-              </label>
-              <input
-                id="mp-display-penalty"
-                type="text"
-                value={publicState.penalty}
-                maxLength={40}
-                onChange={(e) =>
-                  void roomSync.displayUpdatePenalty(e.target.value)
-                }
-                className="mt-2 min-h-[42px] w-full max-w-md border border-[#283044] bg-[#0B0D14] px-3 text-sm text-[#F3F4F6] focus:border-[#D4A84B] focus:outline-none"
-              />
-            </div>
+            <div className="min-w-0 flex-1" />
 
             <button
               type="button"
@@ -487,9 +465,6 @@ export function DisplayRoomView({ roomSync, sound }: DisplayRoomViewProps) {
                     피스)
                   </span>
                 </div>
-                <p className="text-xs text-[#FCA5A5]">
-                  오늘의 감옥동 벌칙 확정: {publicState.penalty || '벌칙 없음'}
-                </p>
               </div>
             ) : (
               <>

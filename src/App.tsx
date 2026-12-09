@@ -14,7 +14,6 @@ import {
   type ParsedRoomJoinQuery,
 } from './utils/qrJoin';
 import { getGameById } from './games/registry';
-import { appendMatchHistory, type MatchHistoryEntry } from './utils/matchHistory';
 import type {
   GameId,
   GameResultSnapshot,
@@ -50,11 +49,6 @@ export default function App() {
   const [penalty, setPenalty] = useLocalStorage<string>(
     'hdp_prison_penalty',
     DEFAULT_PENALTY
-  );
-
-  const [matchHistory, setMatchHistory] = useLocalStorage<MatchHistoryEntry[]>(
-    'hdp_match_history',
-    []
   );
 
   const [activeGameId, setActiveGameId] = useState<GameId | null>(null);
@@ -200,16 +194,6 @@ export default function App() {
       if (!activeGameId) return;
       const activeGame = getGameById(activeGameId);
 
-      setMatchHistory((prev) =>
-        appendMatchHistory(Array.isArray(prev) ? prev : [], {
-          gameId: activeGame.id,
-          winnerId: outcome.winnerId,
-          winnerName: players[outcome.winnerId].name,
-          scoreSummary: outcome.scoreSummary,
-          isFinals: Boolean(tournament?.active),
-          playedAt: Date.now(),
-        })
-      );
 
       if (tournament?.active) {
         const step = recordTournamentMatchResult(tournament, outcome);
@@ -263,7 +247,7 @@ export default function App() {
         scoreSummary: outcome.scoreSummary,
       });
     },
-    [activeGameId, players, setMatchHistory, setPlayers, sound, tournament]
+    [activeGameId, setPlayers, sound, tournament]
   );
 
   const handleNextTournamentRound = useCallback(() => {
@@ -321,8 +305,6 @@ export default function App() {
           onUpdatePenalty={setPenalty}
           onSelectGame={handleSelectGame}
           onOpenFinalsSetup={() => setFinalsModalOpen(true)}
-          matchHistory={matchHistory}
-          onClearHistory={() => setMatchHistory([])}
         />
       )}
 

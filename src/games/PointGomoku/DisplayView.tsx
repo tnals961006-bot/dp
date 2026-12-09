@@ -4,7 +4,6 @@ import {
   CheckCircle2,
   Coins,
   Crown,
-  Flame,
   Hourglass,
   RotateCcw,
   Sparkles,
@@ -675,18 +674,6 @@ export function PointGomokuDisplayView({
                       {state.winReason}
                     </p>
                   )}
-                  {mode === 'multiplayer-display' &&
-                    state.winner &&
-                    state.winner !== 'draw' &&
-                    penalty && (
-                      <p className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-[#FCA5A5]">
-                        <Flame
-                          className="h-3.5 w-3.5 text-[#C0392B]"
-                          aria-hidden="true"
-                        />
-                        <span>감옥동 벌칙 확정: {penalty}</span>
-                      </p>
-                    )}
                 </BorderBeamCard>
               )}
 

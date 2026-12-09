@@ -1,0 +1,99 @@
+import type { GameId } from '../games/types';
+
+export type ConnectionMode = 'local' | 'multiplayer';
+
+export type PlayerRole = 'p1' | 'p2';
+
+export type RoomRole = 'display' | PlayerRole;
+
+export type RoomScreenStage = 'lobby' | 'game' | 'result';
+
+export interface PresenceRecord {
+  name: string;
+  connected: boolean;
+  lastSeen: number;
+}
+
+export interface RoomPresenceMap {
+  p1?: PresenceRecord | null;
+  p2?: PresenceRecord | null;
+}
+
+export interface PlayerInputMessage {
+  inputId: string;
+  type: string;
+  payload: Record<string, unknown>;
+  round: number;
+  ts: number;
+}
+
+export interface PrivateErrorNotice {
+  id: string;
+  message: string;
+  ts: number;
+}
+
+export interface NumericActionBounds {
+  field: string;
+  min: number;
+  max: number;
+  label: string;
+}
+
+export interface PrivatePlayerState {
+  canAct: boolean;
+  prompt: string;
+  allowedActions: string[];
+  secretLabel?: string | null;
+  secretValue?: unknown;
+  numericBounds?: NumericActionBounds | null;
+  error?: PrivateErrorNotice | null;
+  updatedAt: number;
+}
+
+export interface PublicRoomState {
+  roomCode: string;
+  stage: RoomScreenStage;
+  selectedGame: GameId | null;
+  penalty: string;
+  round: number;
+  phase: string;
+  turn: PlayerRole | 'both' | null;
+  names: { p1: string; p2: string };
+  pieces: { p1: number; p2: number };
+  scores: { p1: number; p2: number };
+  statusBanner: string;
+  lastActionLog: string | null;
+  winnerRole?: PlayerRole | null;
+  gamePublic?: Record<string, unknown> | null;
+  updatedAt: number;
+}
+
+export interface HostAuthoritativeState {
+  roomCode: string;
+  createdAt: number;
+  stage: RoomScreenStage;
+  selectedGame: GameId | null;
+  penalty: string;
+  round: number;
+  phase: string;
+  turn: PlayerRole | 'both' | null;
+  lastInputId: { p1: string | null; p2: string | null };
+  secretData: Record<string, unknown>;
+  publicSnapshot: PublicRoomState;
+  privateSnapshots: {
+    p1: PrivatePlayerState;
+    p2: PrivatePlayerState;
+  };
+}
+
+export interface SavedRoomSession {
+  roomCode: string;
+  role: RoomRole;
+  playerName: string;
+}
+
+export interface InputValidationOutcome {
+  status: 'accepted' | 'duplicate' | 'invalid';
+  reason?: string;
+}

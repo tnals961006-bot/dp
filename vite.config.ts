@@ -6,6 +6,8 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
+    // GitHub Pages(/home-devils-plan/) 등 하위 경로에서도 동작하도록 상대 경로로 빌드
+    base: './',
     plugins: [
       react(),
       tailwindcss(),

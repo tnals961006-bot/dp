@@ -95,7 +95,7 @@ export function PieceBadge({
         showSign={showSign}
         className={`tracking-tight ${dims.text} ${palette.text}`}
       />
-      <span className="text-xs font-medium text-[#8B93A7]">PIECE</span>
+      <span className="text-xs font-medium text-[#8B93A7]">피스</span>
     </span>
   );
 }

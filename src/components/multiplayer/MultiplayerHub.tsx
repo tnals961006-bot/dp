@@ -168,25 +168,21 @@ export function MultiplayerHub({
                   <Tv className="h-5 w-5 text-[#D4A84B]" aria-hidden="true" />
                 </div>
                 <div>
-                  <p className="font-mono text-[11px] font-bold tracking-wider text-[#D4A84B]">
-                    HOST · STANDBYME
-                  </p>
+                  <p className="text-xs font-semibold text-[#C8A24C]">스탠바이미에서</p>
                   <h2 className="text-lg font-bold text-[#F3F4F6]">
-                    공용 화면 (DISPLAY)
+                    TV 화면 열기
                   </h2>
                 </div>
               </div>
 
               <p className="mt-3 text-xs leading-relaxed text-[#B4BCCF] break-keep">
-                스탠바이미·TV·태블릿에서 실행합니다. 4자리 방 코드와 P1·P2
-                전용 QR 코드를 크게 표시하고 게임 진행과 효과음을 단독으로
-                제어합니다.
+                방을 만들면 TV에 방 코드와 QR 두 개가 나와요. 폰으로 각자 QR을 찍으면 바로 들어와요.
               </p>
 
               <ul className="mt-4 space-y-1.5 border-t border-[#283044] pt-3 text-xs text-[#8B93A7]">
-                <li>· P1 ● / P2 ◆ 전용 QR 코드 자동 입장 지원</li>
-                <li>· 화면 꺼짐 방지(Wake Lock) &amp; 소리 켜고 시작</li>
-                <li>· 새로고침 시 진행 중인 비밀 상태 자동 복구</li>
+                <li>QR을 찍으면 내 자리로 바로 입장</li>
+                <li>게임 중에는 화면이 꺼지지 않아요</li>
+                <li>새로고침해도 진행 중인 게임이 이어져요</li>
               </ul>
             </div>
 
@@ -208,7 +204,7 @@ export function MultiplayerHub({
               }}
               className="mt-5 inline-flex min-h-[48px] w-full items-center justify-center gap-2 bg-[#D4A84B] px-5 py-3 text-sm font-bold text-[#0B0D14] transition-colors hover:bg-[#EAC46D] disabled:opacity-50 whitespace-nowrap"
             >
-              <span>{isBusy ? '방 생성 중...' : '공용 화면 방 만들기'}</span>
+              <span>{isBusy ? '방 생성 중...' : 'TV에 방 만들기'}</span>
               <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
             </button>
           </section>
@@ -230,18 +226,15 @@ export function MultiplayerHub({
                   />
                 </div>
                 <div>
-                  <p className="font-mono text-[11px] font-bold tracking-wider text-[#D4A84B]">
-                    P1 ● · GOLD CONTROLLER
-                  </p>
+                  <p className="text-xs font-semibold text-[#C8A24C]">폰으로 · 플레이어 1 ●</p>
                   <h2 className="text-lg font-bold text-[#F3F4F6]">
-                    플레이어 1 (골드)
+                    {players.player1.name}
                   </h2>
                 </div>
               </div>
 
               <p className="mt-3 text-xs leading-relaxed text-[#B4BCCF] break-keep">
-                공용 화면의 QR을 스캔하거나 4자리 방 코드를 입력해 P1 ● 전용
-                비공개 컨트롤러로 입장합니다.
+                TV의 플레이어 1 QR을 찍거나 방 코드 4자리를 입력하세요. 내 비밀 정보는 이 폰에만 보여요.
               </p>
 
               <div className="mt-4 space-y-3">
@@ -295,7 +288,7 @@ export function MultiplayerHub({
               }}
               className="mt-5 inline-flex min-h-[48px] w-full items-center justify-center gap-2 border border-[#D4A84B] bg-[#0B0D14] px-5 py-3 text-sm font-bold text-[#D4A84B] transition-colors hover:bg-[#D4A84B] hover:text-[#0B0D14] disabled:cursor-not-allowed disabled:opacity-40 whitespace-nowrap"
             >
-              <span>P1 ● (골드)으로 입장</span>
+              <span>플레이어 1로 입장</span>
               <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
             </button>
           </section>
@@ -317,18 +310,15 @@ export function MultiplayerHub({
                   />
                 </div>
                 <div>
-                  <p className="font-mono text-[11px] font-bold tracking-wider text-[#93B5D6]">
-                    P2 ◆ · STEEL CONTROLLER
-                  </p>
+                  <p className="text-xs font-semibold text-[#8FA9C4]">폰으로 · 플레이어 2 ◆</p>
                   <h2 className="text-lg font-bold text-[#F3F4F6]">
-                    플레이어 2 (스틸 블루)
+                    {players.player2.name}
                   </h2>
                 </div>
               </div>
 
               <p className="mt-3 text-xs leading-relaxed text-[#B4BCCF] break-keep">
-                공용 화면의 QR을 스캔하거나 4자리 방 코드를 입력해 P2 ◆ 전용
-                비공개 컨트롤러로 입장합니다.
+                TV의 플레이어 2 QR을 찍거나 방 코드 4자리를 입력하세요. 내 비밀 정보는 이 폰에만 보여요.
               </p>
 
               <div className="mt-4 space-y-3">
@@ -382,7 +372,7 @@ export function MultiplayerHub({
               }}
               className="mt-5 inline-flex min-h-[48px] w-full items-center justify-center gap-2 border border-[#6B8CAE] bg-[#0B0D14] px-5 py-3 text-sm font-bold text-[#93B5D6] transition-colors hover:bg-[#6B8CAE] hover:text-[#0B0D14] disabled:cursor-not-allowed disabled:opacity-40 whitespace-nowrap"
             >
-              <span>P2 ◆ (스틸 블루)로 입장</span>
+              <span>플레이어 2로 입장</span>
               <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
             </button>
           </section>

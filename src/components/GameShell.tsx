@@ -62,7 +62,7 @@ export function GameShell({
         <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           {/* Left: Game Identity */}
           <div className="flex min-w-0 items-center gap-3">
-            <GameEmblem gameId={game.id} className="h-8 w-8 shrink-0" />
+            <GameEmblem gameId={game.id} className="h-10 w-10 shrink-0" />
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h1 className="truncate text-base font-bold text-[#F3F4F6] sm:text-lg">

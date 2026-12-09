@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { CountUpNumber } from './CountUpNumber';
 
 interface PieceBadgeProps {
@@ -51,6 +52,7 @@ export function PieceBadge({
   const palette = VARIANT_STYLES[variant];
   const dims = SIZE_STYLES[size];
   const formatted = showSign && count > 0 ? `+${count}` : `${count}`;
+  const gradId = `hdpPiece${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
 
   return (
     <span
@@ -65,9 +67,16 @@ export function PieceBadge({
         aria-hidden="true"
         className="shrink-0"
       >
+        <defs>
+          <linearGradient id={gradId} x1="0" y1="0" x2="0.4" y2="1">
+            <stop offset="0" stopColor={palette.inner} stopOpacity="0.55" />
+            <stop offset="0.55" stopColor={palette.stroke} stopOpacity="0.28" />
+            <stop offset="1" stopColor={palette.stroke} stopOpacity="0.08" />
+          </linearGradient>
+        </defs>
         <polygon
           points="14,2 25,8.2 25,19.8 14,26 3,19.8 3,8.2"
-          fill={palette.fill}
+          fill={`url(#${gradId})`}
           stroke={palette.stroke}
           strokeWidth="1.75"
           strokeLinejoin="round"

@@ -17,7 +17,7 @@ import type { UseRoomSyncResult } from '../hooks/useRoomSync';
 import type { ParsedRoomJoinQuery } from '../utils/qrJoin';
 import { BorderBeamCard } from './common/BorderBeamCard';
 import { PieceBadge } from './common/PieceBadge';
-import { BrandCrest, GameEmblem } from './common/GameEmblem';
+import { BrandCrest, GameEmblem, GAME_ACCENT } from './common/GameEmblem';
 import { MultiplayerHub } from './multiplayer/MultiplayerHub';
 
 interface LobbyProps {
@@ -293,16 +293,21 @@ export function Lobby({
                       sound.click();
                       onSelectGame(game.id);
                     }}
-                    className="group flex flex-col justify-between border border-[#283044] bg-[#141824] p-5 text-left transition-colors hover:border-[#D4A84B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A84B]"
+                    className="hdp-match-card group relative flex flex-col justify-between overflow-hidden border border-[#283044] bg-[#141824] p-5 text-left transition-all duration-300 hover:-translate-y-0.5 hover:border-[#D4A84B] hover:shadow-[0_10px_30px_rgba(212,168,75,0.12)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A84B]"
+                    style={{ ['--hdp-accent' as string]: GAME_ACCENT[game.id] }}
                   >
                     <div>
                       <div className="flex items-start justify-between gap-3">
-                        <div className="flex h-12 w-12 items-center justify-center border border-[#283044] bg-[#0B0D14] transition-colors group-hover:border-[#D4A84B]/60">
-                          <GameEmblem gameId={game.id} className="h-8 w-8" />
-                        </div>
+                        <GameEmblem
+                          gameId={game.id}
+                          className="h-14 w-14 shrink-0 drop-shadow-[0_4px_10px_rgba(0,0,0,0.55)] transition-transform duration-300 group-hover:scale-105"
+                        />
 
-                        <div className="flex items-center gap-2 text-xs">
-                          <span className="font-mono tabular-nums text-[#6B7280]">
+                        <div className="flex flex-col items-end gap-1.5 text-xs">
+                          <span className="font-display text-[10px] font-semibold tracking-[0.28em] text-[#8B93A7]">
+                            MAIN MATCH
+                          </span>
+                          <span className="font-display text-2xl font-bold leading-none tabular-nums text-[#D4A84B]/80 transition-colors group-hover:text-[#EAC46D]">
                             {String(game.order).padStart(2, '0')}
                           </span>
                           {!game.implemented && (
@@ -356,6 +361,19 @@ export function Lobby({
           </>
         )}
       </main>
+
+      <footer className="mx-auto w-full max-w-6xl px-4 pb-5 text-center text-[11px] text-[#6B7280] sm:px-6">
+        게임 아이콘:{' '}
+        <a
+          href="https://game-icons.net"
+          target="_blank"
+          rel="noreferrer"
+          className="underline decoration-dotted hover:text-[#B4BCCF]"
+        >
+          game-icons.net
+        </a>{' '}
+        (Delapouite, Lorc · CC BY 3.0)
+      </footer>
     </div>
   );
 }

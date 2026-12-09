@@ -13,9 +13,7 @@ export function GamePlaceholder({
     <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col items-center justify-center py-6">
       <div className="w-full border border-[#2A2F3D] bg-[#161922] p-6 sm:p-10">
         <div className="flex flex-col items-center text-center">
-          <div className="flex h-20 w-20 items-center justify-center border border-[#2A2F3D] bg-[#0B0D12]">
-            <GameEmblem gameId={game.id} className="h-12 w-12" />
-          </div>
+          <GameEmblem gameId={game.id} className="h-20 w-20" />
 
           <p className="mt-5 font-display text-xs tracking-[0.24em] text-[#D4AF37]">
             MODULE {String(game.order).padStart(2, '0')} · {game.englishTitle}

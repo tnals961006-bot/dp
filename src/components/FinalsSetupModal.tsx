@@ -145,7 +145,7 @@ export function FinalsSetupModal({
                   }`}
                 >
                   <div className="flex min-w-0 items-center gap-3">
-                    <GameEmblem gameId={game.id} className="h-9 w-9 shrink-0" />
+                    <GameEmblem gameId={game.id} className="h-11 w-11 shrink-0" />
                     <div className="min-w-0">
                       <div className="truncate text-sm font-bold text-[#F3F4F6]">
                         {game.title}

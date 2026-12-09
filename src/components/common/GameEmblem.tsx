@@ -1,97 +1,85 @@
+import { useId } from 'react';
 import type { GameId } from '../../games/types';
+import { GAME_ICON_BODIES, GAME_ICON_VIEWBOX, type GameIconKey } from './gameIcons';
 
 interface GameEmblemProps {
   gameId: GameId;
   className?: string;
 }
 
-export function GameEmblem({ gameId, className = 'h-10 w-10' }: GameEmblemProps) {
-  switch (gameId) {
-    case 'gradation':
-      return (
-        <svg viewBox="0 0 40 40" fill="none" className={className} aria-hidden="true">
-          <rect x="4" y="8" width="6" height="24" fill="#D4AF37" fillOpacity="0.25" stroke="#D4AF37" strokeWidth="1.2" />
-          <rect x="13" y="8" width="6" height="24" fill="#D4AF37" fillOpacity="0.55" stroke="#D4AF37" strokeWidth="1.2" />
-          <rect x="22" y="8" width="6" height="24" fill="#38BDF8" fillOpacity="0.55" stroke="#38BDF8" strokeWidth="1.2" />
-          <rect x="31" y="8" width="5" height="24" fill="#38BDF8" fillOpacity="0.9" stroke="#38BDF8" strokeWidth="1.2" />
-        </svg>
-      );
-    case 'hit-stay':
-      return (
-        <svg viewBox="0 0 40 40" fill="none" className={className} aria-hidden="true">
-          <rect x="6" y="7" width="16" height="22" rx="1.5" fill="#161922" stroke="#D4AF37" strokeWidth="1.5" />
-          <rect x="18" y="11" width="16" height="22" rx="1.5" fill="#0B0D12" stroke="#38BDF8" strokeWidth="1.5" />
-          <path d="M26 17L29.5 22L26 27L22.5 22L26 17Z" fill="#D4AF37" />
-        </svg>
-      );
-    case 'formula-light':
-      return (
-        <svg viewBox="0 0 40 40" fill="none" className={className} aria-hidden="true">
-          <rect x="13" y="4" width="14" height="32" rx="2" fill="#0B0D12" stroke="#2A2F3D" strokeWidth="1.5" />
-          <circle cx="20" cy="11.5" r="3.2" fill="#C0392B" />
-          <circle cx="20" cy="20" r="3.2" fill="#D4AF37" />
-          <circle cx="20" cy="28.5" r="3.2" fill="#2ECC71" />
-        </svg>
-      );
-    case 'wall-baduk':
-      return (
-        <svg viewBox="0 0 40 40" fill="none" className={className} aria-hidden="true">
-          <rect x="6" y="6" width="28" height="28" stroke="#2A2F3D" strokeWidth="1.4" />
-          <line x1="20" y1="6" x2="20" y2="34" stroke="#2A2F3D" strokeWidth="1.2" />
-          <line x1="6" y1="20" x2="34" y2="20" stroke="#2A2F3D" strokeWidth="1.2" />
-          <line x1="20" y1="6" x2="20" y2="20" stroke="#D4AF37" strokeWidth="3" />
-          <circle cx="13" cy="13" r="3.5" fill="#D4AF37" />
-          <circle cx="27" cy="27" r="3.5" fill="#38BDF8" />
-        </svg>
-      );
-    case 'card-janggi':
-      return (
-        <svg viewBox="0 0 40 40" fill="none" className={className} aria-hidden="true">
-          <polygon
-            points="20,4 33,11.5 33,28.5 20,36 7,28.5 7,11.5"
-            fill="#0B0D12"
-            stroke="#D4AF37"
-            strokeWidth="1.5"
-          />
-          <path d="M14 14L26 26M26 14L14 26" stroke="#38BDF8" strokeWidth="1.4" />
-          <circle cx="20" cy="20" r="3" fill="#D4AF37" />
-        </svg>
-      );
-    case 'point-omok':
-      return (
-        <svg viewBox="0 0 40 40" fill="none" className={className} aria-hidden="true">
-          <line x1="8" y1="12" x2="32" y2="12" stroke="#2A2F3D" strokeWidth="1.2" />
-          <line x1="8" y1="20" x2="32" y2="20" stroke="#2A2F3D" strokeWidth="1.2" />
-          <line x1="8" y1="28" x2="32" y2="28" stroke="#2A2F3D" strokeWidth="1.2" />
-          <line x1="12" y1="8" x2="12" y2="32" stroke="#2A2F3D" strokeWidth="1.2" />
-          <line x1="20" y1="8" x2="20" y2="32" stroke="#2A2F3D" strokeWidth="1.2" />
-          <line x1="28" y1="8" x2="28" y2="32" stroke="#2A2F3D" strokeWidth="1.2" />
-          <circle cx="12" cy="28" r="3.2" fill="#D4AF37" />
-          <circle cx="20" cy="20" r="3.2" fill="#D4AF37" />
-          <circle cx="28" cy="12" r="3.2" fill="#D4AF37" />
-          <circle cx="28" cy="28" r="3.2" fill="#38BDF8" />
-        </svg>
-      );
-  }
+/** 게임별 포인트 색 (금색 메탈 테두리 안쪽에 은은하게 들어가는 조명색) */
+const GAME_ACCENT: Record<GameId, string> = {
+  gradation: '#E5E7EB',
+  'hit-stay': '#E5534B',
+  'formula-light': '#2ECC71',
+  'wall-baduk': '#93B5D6',
+  'card-janggi': '#F0B44C',
+  'point-omok': '#B79CFF',
+};
+
+const OUTER_HEX = '32,2.5 57.5,17 57.5,47 32,61.5 6.5,47 6.5,17';
+const INNER_HEX = '32,8.5 52.3,20.2 52.3,43.8 32,55.5 11.7,43.8 11.7,20.2';
+
+function useGradientIds() {
+  const raw = useId().replace(/[^a-zA-Z0-9]/g, '');
+  return { metal: `hdpMetal${raw}`, glow: `hdpGlow${raw}`, edge: `hdpEdge${raw}` };
 }
 
-export function BrandCrest({ className = 'h-8 w-8' }: { className?: string }) {
+/**
+ * 방송 미션 패널 느낌의 육각 금속 엠블럼.
+ * 아이콘 원본: game-icons.net (CC BY 3.0)
+ */
+function MetalHexEmblem({
+  icon,
+  accent,
+  className,
+  iconScale = 0.58,
+}: {
+  icon: GameIconKey;
+  accent: string;
+  className: string;
+  iconScale?: number;
+}) {
+  const ids = useGradientIds();
+  const iconSize = 64 * iconScale;
+  const offset = (64 - iconSize) / 2;
+  const body = GAME_ICON_BODIES[icon].replaceAll('currentColor', `url(#${ids.metal})`);
+
   return (
-    <svg viewBox="0 0 36 36" fill="none" className={className} aria-hidden="true">
-      <polygon
-        points="18,2 32,10 32,26 18,34 4,26 4,10"
-        fill="#161922"
-        stroke="#D4AF37"
-        strokeWidth="1.6"
-      />
-      <polygon
-        points="18,7 27,12.2 27,23.8 18,29 9,23.8 9,12.2"
-        fill="none"
-        stroke="#D4AF37"
-        strokeOpacity="0.45"
-        strokeWidth="1"
-      />
-      <path d="M18 11L23 18L18 25L13 18L18 11Z" fill="#D4AF37" />
+    <svg viewBox="0 0 64 64" fill="none" className={className} aria-hidden="true">
+      <defs>
+        <linearGradient id={ids.metal} x1="0" y1="0" x2="0.35" y2="1">
+          <stop offset="0" stopColor="#FFF1C2" />
+          <stop offset="0.45" stopColor="#E3B85C" />
+          <stop offset="0.75" stopColor="#B88A33" />
+          <stop offset="1" stopColor="#7A5A1E" />
+        </linearGradient>
+        <linearGradient id={ids.edge} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#F7DE9A" />
+          <stop offset="0.5" stopColor="#9C7428" />
+          <stop offset="1" stopColor="#E9C76F" />
+        </linearGradient>
+        <radialGradient id={ids.glow} cx="0.5" cy="0.45" r="0.6">
+          <stop offset="0" stopColor={accent} stopOpacity="0.32" />
+          <stop offset="0.7" stopColor={accent} stopOpacity="0.06" />
+          <stop offset="1" stopColor={accent} stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <polygon points={OUTER_HEX} fill="#090B11" stroke={`url(#${ids.edge})`} strokeWidth="2.2" strokeLinejoin="round" />
+      <polygon points={INNER_HEX} fill={`url(#${ids.glow})`} stroke={accent} strokeOpacity="0.45" strokeWidth="0.9" />
+      <svg x={offset} y={offset} width={iconSize} height={iconSize} viewBox={GAME_ICON_VIEWBOX}>
+        <g dangerouslySetInnerHTML={{ __html: body }} />
+      </svg>
     </svg>
   );
 }
+
+export function GameEmblem({ gameId, className = 'h-10 w-10' }: GameEmblemProps) {
+  return <MetalHexEmblem icon={gameId} accent={GAME_ACCENT[gameId]} className={className} />;
+}
+
+export function BrandCrest({ className = 'h-8 w-8' }: { className?: string }) {
+  return <MetalHexEmblem icon="brand" accent="#C0392B" className={className} iconScale={0.62} />;
+}
+
+export { GAME_ACCENT };

@@ -78,3 +78,30 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* 방송 미션 패널 느낌: 카드 위쪽 조명 띠 + 게임별 포인트 색 */
+.hdp-match-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--hdp-accent, #D4A84B), transparent);
+  opacity: 0.55;
+  transition: opacity 0.3s;
+}
+.hdp-match-card::after {
+  content: '';
+  position: absolute;
+  top: -40%;
+  right: -20%;
+  width: 60%;
+  height: 80%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--hdp-accent, #D4A84B) 14%, transparent), transparent 70%);
+  pointer-events: none;
+  opacity: 0.6;
+  transition: opacity 0.3s;
+}
+.hdp-match-card:hover::before,
+.hdp-match-card:hover::after {
+  opacity: 1;
+}

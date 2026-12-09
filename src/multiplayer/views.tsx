@@ -22,10 +22,12 @@ export interface EnginePhoneProps {
 
 const DISPLAYS: Partial<Record<GameId, ComponentType<EngineDisplayProps>>> = {
   gradation: lazy(() => import('../games/Gradation/mp/GradationDisplay').then((m) => ({ default: m.GradationDisplay }))),
+  'hit-stay': lazy(() => import('../games/HitStay/mp/HitStayDisplay').then((m) => ({ default: m.HitStayDisplay }))),
 };
 
 const PHONES: Partial<Record<GameId, ComponentType<EnginePhoneProps>>> = {
   gradation: lazy(() => import('../games/Gradation/mp/GradationPhone').then((m) => ({ default: m.GradationPhone }))),
+  'hit-stay': lazy(() => import('../games/HitStay/mp/HitStayPhone').then((m) => ({ default: m.HitStayPhone }))),
 };
 
 const Loading = () => (

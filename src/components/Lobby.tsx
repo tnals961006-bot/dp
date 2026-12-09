@@ -21,6 +21,8 @@ import { BorderBeamCard } from './common/BorderBeamCard';
 import { PieceBadge } from './common/PieceBadge';
 import { BrandCrest, GameEmblem } from './common/GameEmblem';
 import { MultiplayerHub } from './multiplayer/MultiplayerHub';
+import { MatchHistoryPanel } from './MatchHistoryPanel';
+import type { MatchHistoryEntry } from '../utils/matchHistory';
 
 interface LobbyProps {
   players: PlayersMap;
@@ -35,6 +37,8 @@ interface LobbyProps {
   onUpdatePenalty: (penalty: string) => void;
   onSelectGame: (gameId: GameId) => void;
   onOpenFinalsSetup: () => void;
+  matchHistory?: readonly MatchHistoryEntry[];
+  onClearHistory?: () => void;
 }
 
 export function Lobby({
@@ -50,6 +54,8 @@ export function Lobby({
   onUpdatePenalty,
   onSelectGame,
   onOpenFinalsSetup,
+  matchHistory = [],
+  onClearHistory,
 }: LobbyProps) {
   const [confirmingReset, setConfirmingReset] = useState(false);
   const isInActiveRoom = Boolean(roomSync.roomCode && roomSync.role);
@@ -419,6 +425,13 @@ export function Lobby({
                 ))}
               </div>
             </section>
+
+            <MatchHistoryPanel
+              history={matchHistory}
+              players={players}
+              sound={sound}
+              onClear={() => onClearHistory?.()}
+            />
           </>
         )}
       </main>

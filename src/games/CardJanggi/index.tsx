@@ -185,6 +185,12 @@ export function CardJanggiGame({
   const [pieces, setPieces] = useState<JanggiPiece[]>(() =>
     createInitialPieces()
   );
+  const [lastMove, setLastMove] = useState<{
+    owner: PlayerId;
+    from: { r: number; c: number };
+    to: { r: number; c: number };
+    captured: boolean;
+  } | null>(null);
   const [queues, setQueues] = useState<Record<PlayerId, AnimalCardId[]>>({
     player1: [],
     player2: [],
@@ -214,6 +220,7 @@ export function CardJanggiGame({
       const firstPlayer = getFirstPlayerForRound(nextRoundNum);
       setRoundNumber(nextRoundNum);
       setPieces(createInitialPieces());
+      setLastMove(null);
       setQueues({ player1: [], player2: [] });
       setUsedCards({ player1: [], player2: [] });
       setTurnPlayer(firstPlayer);
@@ -354,6 +361,12 @@ export function CardJanggiGame({
           [turnPlayer]: [...usedCards[turnPlayer], activeCard],
         };
         setPieces(res.nextPieces);
+        setLastMove({
+          owner: turnPlayer,
+          from: { r: selectedPiece.r, c: selectedPiece.c },
+          to: { r, c },
+          captured: res.capturedPiece !== null,
+        });
         setUsedCards(nextUsed);
         setSelectedPieceId(null);
 
@@ -549,6 +562,7 @@ export function CardJanggiGame({
             validMoves={validMoves}
             interactive={phase === 'playing' && !hasNoLegalMoves}
             onCellClick={handleCellClick}
+            lastMove={lastMove}
           />
 
           <PlayerCycleStrip

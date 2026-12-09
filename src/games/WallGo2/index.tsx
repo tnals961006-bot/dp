@@ -32,7 +32,7 @@ import type {
   WallSlot,
 } from './types';
 import { PieceToken } from './PieceToken';
-import { WallGoBoard } from './WallGoBoard';
+import { WallGoBoard, type LastTurnMarker } from './WallGoBoard';
 
 interface MoveSnapshot {
   pieceId: string;
@@ -57,6 +57,7 @@ export function WallGo2Game({ players, sound, onGameEnd }: GameModuleProps) {
   const [movedPieceId, setMovedPieceId] = useState<string | null>(null);
   const [moveSnapshot, setMoveSnapshot] = useState<MoveSnapshot | null>(null);
   const [wallCount, setWallCount] = useState<number>(0);
+  const [lastTurn, setLastTurn] = useState<LastTurnMarker | null>(null);
   const [blockedPieceNotice, setBlockedPieceNotice] = useState<string | null>(
     null
   );
@@ -101,6 +102,7 @@ export function WallGo2Game({ players, sound, onGameEnd }: GameModuleProps) {
     setPieces(createInitialCirclePieces());
     setHWalls(createEmptyHWalls());
     setVWalls(createEmptyVWalls());
+    setLastTurn(null);
     setTurnPlayer('player1');
     setSelectedPieceId(null);
     setMovedPieceId(null);
@@ -221,6 +223,19 @@ export function WallGo2Game({ players, sound, onGameEnd }: GameModuleProps) {
       setHWalls(nextH);
       setVWalls(nextV);
       setWallCount((cnt) => cnt + 1);
+      {
+        const moved = pieces.find((p) => p.id === movedPieceId);
+        if (moved) {
+          setLastTurn({
+            owner: turnPlayer,
+            from: moveSnapshot
+              ? { r: moveSnapshot.prevR, c: moveSnapshot.prevC }
+              : { r: moved.r, c: moved.c },
+            to: { r: moved.r, c: moved.c },
+            wall: { orientation: slot.orientation, r: slot.r, c: slot.c },
+          });
+        }
+      }
       setMovedPieceId(null);
       setMoveSnapshot(null);
       setSelectedPieceId(null);
@@ -267,7 +282,7 @@ export function WallGo2Game({ players, sound, onGameEnd }: GameModuleProps) {
       setPhase('select-piece');
       sound.playPiece();
     },
-    [hWalls, phase, pieces, sound, turnPlayer, vWalls]
+    [hWalls, moveSnapshot, movedPieceId, phase, pieces, sound, turnPlayer, vWalls]
   );
 
   const handleOpenResultModal = useCallback(() => {
@@ -494,6 +509,7 @@ export function WallGo2Game({ players, sound, onGameEnd }: GameModuleProps) {
             territoryAnalysis={territoryAnalysis}
             onCellClick={handleCellClick}
             onWallClick={handleWallClick}
+            lastTurn={lastTurn}
           />
         </div>
 

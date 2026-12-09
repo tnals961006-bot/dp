@@ -13,6 +13,8 @@ interface JanggiBoardProps {
   validMoves: readonly Coord[];
   interactive: boolean;
   onCellClick: (r: number, c: number) => void;
+  /** 직전 수 하이라이트 (출발 칸 → 도착 칸) */
+  lastMove?: { owner: PlayerId; from: Coord; to: Coord; captured: boolean } | null;
 }
 
 export function JanggiBoard({
@@ -24,6 +26,7 @@ export function JanggiBoard({
   validMoves,
   interactive,
   onCellClick,
+  lastMove = null,
 }: JanggiBoardProps) {
   const movableSet = new Set(movablePieceIds);
   const validMoveSet = new Set(validMoves.map((m) => `${m.r},${m.c}`));
@@ -76,6 +79,12 @@ export function JanggiBoard({
                   : '';
 
             const isAlt = (r + c) % 2 === 1;
+            const isLastTo =
+              lastMove !== null && lastMove.to.r === r && lastMove.to.c === c;
+            const isLastFrom =
+              lastMove !== null && lastMove.from.r === r && lastMove.from.c === c;
+            const lastAccent =
+              lastMove?.owner === 'player1' ? '234, 196, 109' : '147, 181, 214';
 
             return (
               <button
@@ -83,7 +92,7 @@ export function JanggiBoard({
                 type="button"
                 disabled={!isClickable}
                 onClick={() => onCellClick(r, c)}
-                aria-label={`${r + 1}행 ${c + 1}열, ${pieceLabel}${goalLabel}${stateLabel}`}
+                aria-label={`${r + 1}행 ${c + 1}열, ${pieceLabel}${goalLabel}${stateLabel}${isLastTo ? ', 직전에 이동한 칸' : ''}`}
                 data-cell={`${r}-${c}`}
                 className={`group relative flex items-center justify-center border border-[#222838] transition-colors duration-150 focus-visible:z-20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#D4AF37] ${
                   isAlt ? 'bg-[#151A26]' : 'bg-[#11151F]'
@@ -91,6 +100,25 @@ export function JanggiBoard({
                   isValidDest && !isCaptureDest ? 'hover:bg-[#1E2638]' : ''
                 }`}
               >
+                {/* 직전 수 하이라이트 (lichess의 last-move 표시 방식) */}
+                {(isLastFrom || isLastTo) && (
+                  <span
+                    aria-hidden="true"
+                    data-last-move={isLastTo ? 'to' : 'from'}
+                    className="pointer-events-none absolute inset-0"
+                    style={{
+                      backgroundColor: `rgba(${lastAccent}, ${isLastTo ? 0.16 : 0.07})`,
+                      boxShadow: `inset 0 0 0 ${isLastTo ? 2 : 1}px rgba(${lastAccent}, ${isLastTo ? 0.6 : 0.3})`,
+                    }}
+                  >
+                    {isLastTo && lastMove?.captured && (
+                      <span className="absolute right-0.5 top-0.5 bg-[#C0392B] px-1 text-[8px] font-bold leading-[12px] text-white">
+                        포획
+                      </span>
+                    )}
+                  </span>
+                )}
+
                 {/* Goal Throne Subtle Architectural Markers */}
                 {(isP1Goal || isP2Goal) && (
                   <div

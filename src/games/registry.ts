@@ -1,10 +1,13 @@
 import type { GameDefinition, GameId } from './types';
-import { GradationGame } from './Gradation';
-import { HitStayGame } from './HitStay';
-import { EquationSignalGame } from './EquationSignal';
-import { WallGo2Game } from './WallGo2';
-import { CardJanggiGame } from './CardJanggi';
-import { PointGomokuGame } from './PointGomoku';
+import { lazy } from 'react';
+
+// 게임별 코드 분할: 고른 게임의 코드만 내려받아 첫 화면 로딩을 가볍게 합니다.
+const GradationGame = lazy(() => import('./Gradation').then((m) => ({ default: m.GradationGame })));
+const HitStayGame = lazy(() => import('./HitStay').then((m) => ({ default: m.HitStayGame })));
+const EquationSignalGame = lazy(() => import('./EquationSignal').then((m) => ({ default: m.EquationSignalGame })));
+const WallGo2Game = lazy(() => import('./WallGo2').then((m) => ({ default: m.WallGo2Game })));
+const CardJanggiGame = lazy(() => import('./CardJanggi').then((m) => ({ default: m.CardJanggiGame })));
+const PointGomokuGame = lazy(() => import('./PointGomoku').then((m) => ({ default: m.PointGomokuGame })));
 
 export const GAMES_REGISTRY: readonly GameDefinition[] = [
   {

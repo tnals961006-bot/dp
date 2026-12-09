@@ -25,6 +25,15 @@ interface WallGoBoardProps {
   territoryAnalysis: TerritoryAnalysis | null;
   onCellClick: (r: number, c: number) => void;
   onWallClick: (slot: WallSlot) => void;
+  /** 직전 턴(상대가 방금 둔 수) 하이라이트: 이동 출발/도착 칸과 마지막 벽 */
+  lastTurn?: LastTurnMarker | null;
+}
+
+export interface LastTurnMarker {
+  owner: PlayerId;
+  from: Coord;
+  to: Coord;
+  wall: Pick<WallSlot, 'orientation' | 'r' | 'c'>;
 }
 
 const CELL_PCT = 100 / BOARD_SIZE;
@@ -58,6 +67,7 @@ export function WallGoBoard({
   territoryAnalysis,
   onCellClick,
   onWallClick,
+  lastTurn = null,
 }: WallGoBoardProps) {
   const showTerritories =
     (phase === 'territory-reveal' || phase === 'finished') &&
@@ -135,9 +145,25 @@ export function WallGoBoard({
                     : isSelectablePiece
                       ? ', 선택 가능'
                       : '';
-              const ariaLabel = `${r + 1}행 ${c + 1}열, ${pieceDesc}${actionDesc}`;
+              const lastDesc =
+                lastTurn && !showTerritories && lastTurn.to.r === r && lastTurn.to.c === c
+                  ? ', 직전에 이동한 칸'
+                  : '';
+              const ariaLabel = `${r + 1}행 ${c + 1}열, ${pieceDesc}${actionDesc}${lastDesc}`;
 
               const isCheckerAlt = (r + c) % 2 === 1;
+              const showLast = lastTurn !== null && !showTerritories;
+              const isLastFrom =
+                showLast &&
+                lastTurn.from.r === r &&
+                lastTurn.from.c === c &&
+                !(lastTurn.to.r === r && lastTurn.to.c === c);
+              const isLastTo =
+                showLast && lastTurn.to.r === r && lastTurn.to.c === c;
+              const lastAccent =
+                lastTurn?.owner === 'player1'
+                  ? 'rgba(234, 196, 109, 0.55)'
+                  : 'rgba(147, 181, 214, 0.55)';
 
               return (
                 <button
@@ -162,6 +188,23 @@ export function WallGoBoard({
                     backgroundColor: territoryBg,
                   }}
                 >
+                  {/* 직전 수 하이라이트 (lichess의 last-move 표시 방식) */}
+                  {(isLastFrom || isLastTo) && (
+                    <span
+                      aria-hidden="true"
+                      data-last-move={isLastTo ? 'to' : 'from'}
+                      className="pointer-events-none absolute inset-0"
+                      style={{
+                        backgroundColor: isLastTo
+                          ? lastAccent.replace('0.55', '0.16')
+                          : lastAccent.replace('0.55', '0.08'),
+                        boxShadow: isLastTo
+                          ? `inset 0 0 0 2px ${lastAccent}`
+                          : `inset 0 0 0 1px ${lastAccent.replace('0.55', '0.3')}`,
+                      }}
+                    />
+                  )}
+
                   {/* Valid Move Highlight Overlay */}
                   {isValidMove && !isStayTarget && (
                     <span
@@ -248,6 +291,37 @@ export function WallGoBoard({
 
         {/* Placed Walls Layer (Pointer-Events None) */}
         <div className="pointer-events-none absolute inset-0 z-10">
+          {/* 마지막으로 세운 벽 강조 링 */}
+          {lastTurn && !showTerritories && (
+            <motion.div
+              key={`last-wall-${lastTurn.wall.orientation}-${lastTurn.wall.r}-${lastTurn.wall.c}`}
+              aria-hidden="true"
+              data-last-wall
+              initial={{ opacity: 0.9 }}
+              animate={{ opacity: [0.9, 0.35, 0.9] }}
+              transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}
+              className="absolute rounded-full"
+              style={
+                lastTurn.wall.orientation === 'h'
+                  ? {
+                      top: `${(lastTurn.wall.r + 1) * CELL_PCT}%`,
+                      marginTop: '-7px',
+                      left: `calc(${lastTurn.wall.c * CELL_PCT}% - 6px)`,
+                      width: `calc(${CELL_PCT}% + 12px)`,
+                      height: '14px',
+                      border: '1.5px solid rgba(255,255,255,0.75)',
+                    }
+                  : {
+                      left: `${(lastTurn.wall.c + 1) * CELL_PCT}%`,
+                      marginLeft: '-7px',
+                      top: `calc(${lastTurn.wall.r * CELL_PCT}% - 6px)`,
+                      height: `calc(${CELL_PCT}% + 12px)`,
+                      width: '14px',
+                      border: '1.5px solid rgba(255,255,255,0.75)',
+                    }
+              }
+            />
+          )}
           {/* Horizontal Walls: hWalls[r][c] between (r, c) and (r+1, c) */}
           {hWalls.map((row, r) =>
             row.map((owner, c) => {

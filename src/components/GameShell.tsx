@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import { HelpCircle, Home, Trophy, Volume2, VolumeX } from 'lucide-react';
 import type {
   GameDefinition,
@@ -11,6 +11,7 @@ import type {
 import { getGameById } from '../games/registry';
 import { PieceBadge } from './common/PieceBadge';
 import { GameEmblem } from './common/GameEmblem';
+import { useWakeLock } from '../hooks/useWakeLock';
 
 interface GameShellProps {
   game: GameDefinition;
@@ -40,6 +41,8 @@ export function GameShell({
   onRequestCurtain,
 }: GameShellProps) {
   const [confirmingExit, setConfirmingExit] = useState(false);
+  // 패스 앤 플레이 중 화면이 꺼져 흐름이 끊기지 않도록 화면 켜짐 유지
+  useWakeLock(true);
   const ActiveGameComponent = game.component;
 
   const handleLobbyClick = () => {
@@ -202,14 +205,24 @@ export function GameShell({
 
       {/* Main Playable Module Area */}
       <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 py-5 sm:px-6 sm:py-6">
-        <ActiveGameComponent
-          key={`${game.id}-${gameInstanceKey}`}
-          game={game}
-          players={players}
-          sound={sound}
-          onGameEnd={onGameEnd}
-          onRequestCurtain={onRequestCurtain}
-        />
+        <Suspense
+          fallback={
+            <div className="flex flex-1 items-center justify-center py-24" role="status">
+              <span className="font-display text-sm tracking-[0.3em] text-[#D4A84B] animate-pulse">
+                LOADING
+              </span>
+            </div>
+          }
+        >
+          <ActiveGameComponent
+            key={`${game.id}-${gameInstanceKey}`}
+            game={game}
+            players={players}
+            sound={sound}
+            onGameEnd={onGameEnd}
+            onRequestCurtain={onRequestCurtain}
+          />
+        </Suspense>
       </main>
     </div>
   );

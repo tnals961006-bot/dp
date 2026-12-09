@@ -25,6 +25,7 @@ const DISPLAYS: Partial<Record<GameId, ComponentType<EngineDisplayProps>>> = {
   'hit-stay': lazy(() => import('../games/HitStay/mp/HitStayDisplay').then((m) => ({ default: m.HitStayDisplay }))),
   'point-omok': lazy(() => import('../games/PointGomoku/mp/PointGomokuMpViews').then((m) => ({ default: m.PointGomokuMpDisplay }))),
   'formula-light': lazy(() => import('../games/EquationSignal/mp/EquationMpViews').then((m) => ({ default: m.EquationMpDisplay }))),
+  'card-janggi': lazy(() => import('../games/CardJanggi/mp/CardJanggiMpViews').then((m) => ({ default: m.CardJanggiMpDisplay }))),
 };
 
 const PHONES: Partial<Record<GameId, ComponentType<EnginePhoneProps>>> = {
@@ -32,6 +33,7 @@ const PHONES: Partial<Record<GameId, ComponentType<EnginePhoneProps>>> = {
   'hit-stay': lazy(() => import('../games/HitStay/mp/HitStayPhone').then((m) => ({ default: m.HitStayPhone }))),
   'point-omok': lazy(() => import('../games/PointGomoku/mp/PointGomokuMpViews').then((m) => ({ default: m.PointGomokuMpPhone }))),
   'formula-light': lazy(() => import('../games/EquationSignal/mp/EquationMpViews').then((m) => ({ default: m.EquationMpPhone }))),
+  'card-janggi': lazy(() => import('../games/CardJanggi/mp/CardJanggiMpViews').then((m) => ({ default: m.CardJanggiMpPhone }))),
 };
 
 const Loading = () => (

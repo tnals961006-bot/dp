@@ -40,7 +40,6 @@ interface PointGomokuDisplayViewProps {
   onNextTurn: () => void;
   onFinalizeResult?: () => void;
   onRematch?: () => void;
-  penalty?: string;
 }
 
 export function PointGomokuDisplayView({
@@ -54,7 +53,6 @@ export function PointGomokuDisplayView({
   onNextTurn,
   onFinalizeResult,
   onRematch,
-  penalty,
 }: PointGomokuDisplayViewProps) {
   // Local Step A draft selection (used only in 1-device mode)
   const [draftCells, setDraftCells] = useState<PGCoord[]>([]);

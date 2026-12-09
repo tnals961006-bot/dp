@@ -47,7 +47,6 @@ test('validatePlayerInput deduplicates lastInputId and validates turn, round, in
   const base = createInitialHostState({
     roomCode: '7777',
     createdAt: 1000,
-    penalty: '설거지',
     names: { p1: '지민', p2: '수호' },
     pieces: { p1: 0, p2: 0 },
     selectedGame: 'gradation',
@@ -136,7 +135,6 @@ test('applyValidatedInput updates lastInputId without deleting inputs and resolv
   const base = createInitialHostState({
     roomCode: '3030',
     createdAt: 1000,
-    penalty: '야식 쏘기',
     names: { p1: 'P1', p2: 'P2' },
     pieces: { p1: 0, p2: 0 },
     selectedGame: 'gradation',

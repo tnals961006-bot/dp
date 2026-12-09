@@ -26,15 +26,6 @@ export const DEFAULT_PLAYERS: PlayersMap = {
   },
 };
 
-export const DEFAULT_PENALTY = '설거지 담당';
-
-export const PENALTY_PRESETS: readonly string[] = [
-  '설거지 담당',
-  '야식 쏘기',
-  '커피 한 잔 사기',
-  '어깨 안마 10분',
-];
-
 export const MATCH_WIN_PIECES = 1;
 export const TOURNAMENT_BONUS_PIECES = 3;
 export const TOURNAMENT_GAME_COUNT = 3;
@@ -50,10 +41,6 @@ export function sanitizeNickname(raw: string, playerId: PlayerId): string {
     return DEFAULT_PLAYERS[playerId].name;
   }
   return trimmed;
-}
-
-export function sanitizePenalty(raw: string): string {
-  return raw.trim().slice(0, 40);
 }
 
 export function awardPieces(

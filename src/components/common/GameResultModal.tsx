@@ -10,7 +10,6 @@ import { PieceBadge } from './PieceBadge';
 interface GameResultModalProps {
   result: GameResultSnapshot | null;
   players: PlayersMap;
-  penalty: string;
   onPlayAgain: () => void;
   onNextTournamentRound: () => void;
   onReturnLobby: () => void;
@@ -19,7 +18,6 @@ interface GameResultModalProps {
 export function GameResultModal({
   result,
   players,
-  penalty,
   onPlayAgain,
   onNextTournamentRound,
   onReturnLobby,
@@ -35,7 +33,6 @@ export function GameResultModal({
   }
 
   const winner = players[result.winnerId];
-  const loser = players[result.loserId];
   const isP1Winner = winner.id === 'player1';
   const winnerAccent = isP1Winner ? '#D4A84B' : '#6B8CAE';
   const winnerTextHex = isP1Winner ? '#D4A84B' : '#93B5D6';

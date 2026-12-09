@@ -91,7 +91,6 @@ export function isFirebaseConfigReady(config: {
 export function createInitialHostState(params: {
   roomCode: string;
   createdAt: number;
-  penalty: string;
   names: { p1: string; p2: string };
   pieces: { p1: number; p2: number };
   selectedGame?: GameId | null;
@@ -101,7 +100,6 @@ export function createInitialHostState(params: {
     roomCode: params.roomCode,
     stage: 'lobby',
     selectedGame: params.selectedGame ?? null,
-    penalty: params.penalty,
     round: 0,
     phase: 'waiting-players',
     turn: null,
@@ -134,7 +132,6 @@ export function createInitialHostState(params: {
     createdAt: params.createdAt,
     stage: 'lobby',
     selectedGame: params.selectedGame ?? null,
-    penalty: params.penalty,
     round: 0,
     phase: 'waiting-players',
     turn: null,

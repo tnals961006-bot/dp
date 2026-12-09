@@ -55,7 +55,6 @@ export interface PublicRoomState {
   roomCode: string;
   stage: RoomScreenStage;
   selectedGame: GameId | null;
-  penalty: string;
   round: number;
   phase: string;
   turn: PlayerRole | 'both' | null;
@@ -74,7 +73,6 @@ export interface HostAuthoritativeState {
   createdAt: number;
   stage: RoomScreenStage;
   selectedGame: GameId | null;
-  penalty: string;
   round: number;
   phase: string;
   turn: PlayerRole | 'both' | null;

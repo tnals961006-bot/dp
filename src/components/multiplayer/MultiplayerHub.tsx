@@ -17,7 +17,6 @@ import { PhoneRoomView } from './PhoneRoomView';
 
 interface MultiplayerHubProps {
   players: PlayersMap;
-  penalty: string;
   sound: SoundEffects;
   roomSync: UseRoomSyncResult;
   onSwitchToLocalMode: () => void;
@@ -26,7 +25,6 @@ interface MultiplayerHubProps {
 
 export function MultiplayerHub({
   players,
-  penalty,
   sound,
   roomSync,
   onSwitchToLocalMode,
@@ -198,7 +196,6 @@ export function MultiplayerHub({
               onClick={() => {
                 sound.click();
                 void roomSync.createRoomAsDisplay({
-                  penalty,
                   names: {
                     p1: players.player1.name,
                     p2: players.player2.name,

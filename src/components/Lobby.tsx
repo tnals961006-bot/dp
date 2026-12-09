@@ -22,7 +22,6 @@ import { MultiplayerHub } from './multiplayer/MultiplayerHub';
 
 interface LobbyProps {
   players: PlayersMap;
-  penalty: string;
   sound: SoundEffects;
   connectionMode: ConnectionMode;
   onChangeConnectionMode: (mode: ConnectionMode) => void;
@@ -30,14 +29,12 @@ interface LobbyProps {
   initialQrJoin?: ParsedRoomJoinQuery | null;
   onUpdateNickname: (playerId: PlayerId, name: string) => void;
   onResetPieces: () => void;
-  onUpdatePenalty: (penalty: string) => void;
   onSelectGame: (gameId: GameId) => void;
   onOpenFinalsSetup: () => void;
 }
 
 export function Lobby({
   players,
-  penalty,
   sound,
   connectionMode,
   onChangeConnectionMode,
@@ -45,7 +42,6 @@ export function Lobby({
   initialQrJoin = null,
   onUpdateNickname,
   onResetPieces,
-  onUpdatePenalty,
   onSelectGame,
   onOpenFinalsSetup,
 }: LobbyProps) {
@@ -150,7 +146,6 @@ export function Lobby({
         {connectionMode === 'multiplayer' ? (
           <MultiplayerHub
             players={players}
-            penalty={penalty}
             sound={sound}
             roomSync={roomSync}
             initialQrJoin={initialQrJoin}

@@ -105,12 +105,10 @@ export interface UseRoomSyncResult {
   dismissToastError: () => void;
   /** DISPLAY actions */
   createRoomAsDisplay: (params: {
-    penalty: string;
     names: { p1: string; p2: string };
     pieces: { p1: number; p2: number };
   }) => Promise<boolean>;
   displaySelectGame: (gameId: GameId | null) => Promise<void>;
-  displayUpdatePenalty: (penalty: string) => Promise<void>;
   displayStartSelectedGame: () => Promise<void>;
   displayReturnToLobby: () => Promise<void>;
   /** Phone (p1 / p2) actions */
@@ -302,7 +300,6 @@ export function useRoomSync(): UseRoomSyncResult {
 
   const createRoomAsDisplay = useCallback(
     async (params: {
-      penalty: string;
       names: { p1: string; p2: string };
       pieces: { p1: number; p2: number };
     }): Promise<boolean> => {
@@ -342,7 +339,6 @@ export function useRoomSync(): UseRoomSyncResult {
         const initialHost = createInitialHostState({
           roomCode: chosenCode,
           createdAt: now,
-          penalty: params.penalty,
           names: params.names,
           pieces: params.pieces,
         });
@@ -570,29 +566,6 @@ export function useRoomSync(): UseRoomSyncResult {
     [role, roomCode]
   );
 
-  const displayUpdatePenalty = useCallback(
-    async (penalty: string) => {
-      if (role !== 'display' || !roomCode || !hostStateRef.current) return;
-      const db = getRealtimeDb();
-      if (!db) return;
-
-      const nextHost: HostAuthoritativeState = {
-        ...hostStateRef.current,
-        penalty,
-        publicSnapshot: {
-          ...hostStateRef.current.publicSnapshot,
-          penalty,
-          updatedAt: Date.now(),
-        },
-      };
-      hostStateRef.current = nextHost;
-      setHostState(nextHost);
-      setPublicState(nextHost.publicSnapshot);
-      await writeDisplaySnapshots(db, roomCode, nextHost);
-    },
-    [role, roomCode]
-  );
-
   const displayStartSelectedGame = useCallback(async () => {
     if (role !== 'display' || !roomCode || !hostStateRef.current) return;
     const current = hostStateRef.current;
@@ -758,7 +731,6 @@ export function useRoomSync(): UseRoomSyncResult {
     dismissToastError: () => setToastError(null),
     createRoomAsDisplay,
     displaySelectGame,
-    displayUpdatePenalty,
     displayStartSelectedGame,
     displayReturnToLobby,
     joinRoomAsPlayer,

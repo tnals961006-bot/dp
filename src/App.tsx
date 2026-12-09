@@ -23,7 +23,6 @@ import type {
   TournamentState,
 } from './games/types';
 import {
-  DEFAULT_PENALTY,
   DEFAULT_PLAYERS,
   MATCH_WIN_PIECES,
   advanceTournamentRound,
@@ -45,10 +44,6 @@ export default function App() {
   const [players, setPlayers] = useLocalStorage<PlayersMap>(
     'hdp_players',
     DEFAULT_PLAYERS
-  );
-  const [penalty, setPenalty] = useLocalStorage<string>(
-    'hdp_prison_penalty',
-    DEFAULT_PENALTY
   );
 
   const [activeGameId, setActiveGameId] = useState<GameId | null>(null);
@@ -294,7 +289,6 @@ export default function App() {
       ) : (
         <Lobby
           players={players}
-          penalty={penalty}
           sound={sound}
           connectionMode={connectionMode}
           onChangeConnectionMode={setConnectionMode}
@@ -302,7 +296,6 @@ export default function App() {
           initialQrJoin={initialQrJoin}
           onUpdateNickname={handleUpdateNickname}
           onResetPieces={handleResetPieces}
-          onUpdatePenalty={setPenalty}
           onSelectGame={handleSelectGame}
           onOpenFinalsSetup={() => setFinalsModalOpen(true)}
         />
@@ -327,7 +320,6 @@ export default function App() {
       <GameResultModal
         result={resultSnapshot}
         players={players}
-        penalty={penalty}
         onPlayAgain={handlePlayAgain}
         onNextTournamentRound={handleNextTournamentRound}
         onReturnLobby={handleReturnLobby}

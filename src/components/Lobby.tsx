@@ -375,6 +375,7 @@ export function Lobby({
           game-icons.net
         </a>{' '}
         (Delapouite, Lorc · CC BY 3.0)
+        <span className="ml-2 text-[#4B5563]">· v12.09 실시간 멀티플레이 6종</span>
       </footer>
     </div>
   );

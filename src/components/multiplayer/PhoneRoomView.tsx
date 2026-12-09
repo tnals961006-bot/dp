@@ -18,6 +18,8 @@ import { BorderBeamCard } from '../common/BorderBeamCard';
 import { CountUpNumber } from '../common/CountUpNumber';
 import { HoldToConfirmButton } from '../common/HoldToConfirmButton';
 import { HoldToPeekBox } from '../common/HoldToPeekBox';
+import { safeParse } from '../../multiplayer/engine';
+import { EnginePhone } from '../../multiplayer/views';
 
 interface PhoneRoomViewProps {
   role: PlayerRole;
@@ -25,9 +27,22 @@ interface PhoneRoomViewProps {
   sound: SoundEffects;
 }
 
-export function PhoneRoomView({ role, roomSync }: PhoneRoomViewProps) {
+export function PhoneRoomView({ role, roomSync, sound }: PhoneRoomViewProps) {
   const [selectedValue, setSelectedValue] = useState<number>(5);
   const { roomCode, publicState, privateState, presence, toastError } = roomSync;
+  const enginePublic = safeParse<unknown>(publicState?.gameViewJson);
+  const enginePrivate = safeParse<unknown>(privateState?.gameViewJson);
+  // 같은 화면 상태에서 두 번 누르는 중복 전송 방지 (화면이 바뀌거나 오류가 오면 다시 허용)
+  const viewKey = `${publicState?.gameViewJson ?? ''}|${privateState?.gameViewJson ?? ''}`;
+  const sentForRef = useRef<string | null>(null);
+  useEffect(() => {
+    sentForRef.current = null;
+  }, [toastError?.id]);
+  const sendEngineAction = (a: unknown) => {
+    if (sentForRef.current === viewKey) return;
+    sentForRef.current = viewKey;
+    void roomSync.sendGameAction(a);
+  };
   const prevCanActRef = useRef<boolean>(false);
 
   useEffect(() => {
@@ -154,6 +169,20 @@ export function PhoneRoomView({ role, roomSync }: PhoneRoomViewProps) {
             <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{isReady ? '준비 완료됨 (눌러서 해제)' : '경기 준비 완료'}</span>
           </button>
+        </div>
+      ) : (publicState.stage === 'game' || publicState.stage === 'result') &&
+        enginePublic &&
+        publicState.selectedGame ? (
+        <div className="flex flex-1 flex-col gap-3">
+          <EnginePhone
+            gameId={publicState.selectedGame}
+            role={role}
+            view={enginePrivate}
+            publicView={enginePublic}
+            names={publicState.names}
+            sound={sound}
+            send={sendEngineAction}
+          />
         </div>
       ) : publicState.stage === 'game' ? (
         <div className="flex flex-1 flex-col justify-between gap-4 border border-[#283044] bg-[#141824] p-5">

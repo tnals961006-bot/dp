@@ -22,6 +22,8 @@ import {
   isValidRoomCode,
   roomPaths,
   validatePlayerInput,
+  startEngineGame,
+  applyEngineAction,
 } from '../multiplayer/protocol';
 import type {
   HostAuthoritativeState,
@@ -111,6 +113,7 @@ export interface UseRoomSyncResult {
   displaySelectGame: (gameId: GameId | null) => Promise<void>;
   displayStartSelectedGame: () => Promise<void>;
   displayReturnToLobby: () => Promise<void>;
+  displayGameAction: (action: unknown) => Promise<void>;
   /** Phone (p1 / p2) actions */
   joinRoomAsPlayer: (
     code: string,
@@ -122,6 +125,7 @@ export interface UseRoomSyncResult {
     payload?: Record<string, unknown>,
     explicitRound?: number
   ) => Promise<boolean>;
+  sendGameAction: (action: unknown) => Promise<boolean>;
   /** Common */
   leaveRoom: () => Promise<void>;
 }
@@ -574,6 +578,15 @@ export function useRoomSync(): UseRoomSyncResult {
     if (!db) return;
 
     const now = Date.now();
+    // 진짜 규칙 엔진이 있는 게임은 엔진으로 시작
+    const engineHost = startEngineGame(current, now);
+    if (engineHost) {
+      hostStateRef.current = engineHost;
+      setHostState(engineHost);
+      setPublicState(engineHost.publicSnapshot);
+      await writeDisplaySnapshots(db, roomCode, engineHost);
+      return;
+    }
     const nextHost: HostAuthoritativeState = {
       ...current,
       stage: 'game',
@@ -631,6 +644,28 @@ export function useRoomSync(): UseRoomSyncResult {
     setPublicState(nextHost.publicSnapshot);
     await writeDisplaySnapshots(db, roomCode, nextHost);
   }, [role, roomCode]);
+
+  /** 공용 화면(터치)에서 누르는 게임 행동: 다음 라운드, 서든데스 시작 등 */
+  const displayGameAction = useCallback(
+    async (action: unknown) => {
+      if (role !== 'display' || !roomCode || !hostStateRef.current) return;
+      const db = getRealtimeDb();
+      if (!db) return;
+      const nextHost = applyEngineAction(hostStateRef.current, 'display', JSON.stringify(action));
+      if (nextHost === hostStateRef.current) return;
+      hostStateRef.current = nextHost;
+      setHostState(nextHost);
+      setPublicState(nextHost.publicSnapshot);
+      await writeDisplaySnapshots(db, roomCode, nextHost);
+    },
+    [role, roomCode]
+  );
+
+  /** 폰에서 보내는 게임 행동 */
+  const sendGameAction = useCallback(
+    (action: unknown) => sendInput('GAME_ACTION', { actionJson: JSON.stringify(action) }),
+    [sendInput]
+  );
 
   const displayReturnToLobby = useCallback(async () => {
     if (role !== 'display' || !roomCode || !hostStateRef.current) return;
@@ -718,6 +753,8 @@ export function useRoomSync(): UseRoomSyncResult {
   }, [clearSubscriptions, role, roomCode]);
 
   return {
+    displayGameAction,
+    sendGameAction,
     isConfigured: isFirebaseConfigured,
     roomCode,
     role,

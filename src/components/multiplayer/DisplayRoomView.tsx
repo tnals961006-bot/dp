@@ -22,6 +22,9 @@ import { buildRoomJoinUrl } from '../../utils/qrJoin';
 import { BorderBeamCard } from '../common/BorderBeamCard';
 import { CountUpNumber } from '../common/CountUpNumber';
 import { GameEmblem } from '../common/GameEmblem';
+import { isMultiplayerReady } from '../../multiplayer/engines';
+import { safeParse } from '../../multiplayer/engine';
+import { EngineDisplay } from '../../multiplayer/views';
 
 interface DisplayRoomViewProps {
   roomSync: UseRoomSyncResult;
@@ -57,6 +60,7 @@ export function DisplayRoomView({ roomSync, sound }: DisplayRoomViewProps) {
 
   const p1Connected = Boolean(presence.p1?.connected);
   const p2Connected = Boolean(presence.p2?.connected);
+  const engineView = safeParse<unknown>(publicState.gameViewJson);
   const selectedGameDef = publicState.selectedGame
     ? getGameById(publicState.selectedGame)
     : null;
@@ -294,7 +298,7 @@ export function DisplayRoomView({ roomSync, sound }: DisplayRoomViewProps) {
 
             <button
               type="button"
-              disabled={!publicState.selectedGame}
+              disabled={!publicState.selectedGame || !isMultiplayerReady(publicState.selectedGame)}
               onClick={() => {
                 sound.reveal();
                 void roomSync.displayStartSelectedGame();
@@ -304,7 +308,9 @@ export function DisplayRoomView({ roomSync, sound }: DisplayRoomViewProps) {
               <Play className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>
                 {selectedGameDef
-                  ? `[${selectedGameDef.title}] 경기 시작`
+                  ? isMultiplayerReady(selectedGameDef.id)
+                    ? `[${selectedGameDef.title}] 경기 시작`
+                    : `[${selectedGameDef.title}] 멀티플레이 준비 중`
                   : '아래에서 게임을 선택하세요'}
               </span>
             </button>
@@ -335,6 +341,11 @@ export function DisplayRoomView({ roomSync, sound }: DisplayRoomViewProps) {
                         }`}
                       >
                         {game.title}
+                        {!isMultiplayerReady(game.id) && (
+                          <span className="ml-2 border border-[#283044] px-1.5 py-0.5 text-[10px] font-medium text-[#8B93A7]">
+                            준비 중
+                          </span>
+                        )}
                       </p>
                       <p className="mt-0.5 line-clamp-2 text-xs text-[#8B93A7]">
                         {game.tagline}
@@ -358,7 +369,7 @@ export function DisplayRoomView({ roomSync, sound }: DisplayRoomViewProps) {
               )}
               <div>
                 <p className="font-mono text-xs tabular-nums text-[#D4A84B]">
-                  ROUND {publicState.round} · LIVE MULTIPLAYER
+                  {engineView ? 'LIVE MULTIPLAYER' : `ROUND ${publicState.round} · LIVE MULTIPLAYER`}
                 </p>
                 <h2 className="text-xl font-bold text-[#F3F4F6]">
                   {selectedGameDef?.title ?? '실시간 대결'}
@@ -379,6 +390,16 @@ export function DisplayRoomView({ roomSync, sound }: DisplayRoomViewProps) {
             </button>
           </div>
 
+          {engineView && selectedGameDef ? (
+            <EngineDisplay
+              gameId={selectedGameDef.id}
+              view={engineView}
+              names={publicState.names}
+              sound={sound}
+              onAction={(a) => void roomSync.displayGameAction(a)}
+            />
+          ) : (
+          <>
           {/* Center Scoreboard & Live Submission Indicators */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {(
@@ -477,6 +498,8 @@ export function DisplayRoomView({ roomSync, sound }: DisplayRoomViewProps) {
               </>
             )}
           </div>
+          </>
+          )}
         </div>
       )}
     </div>

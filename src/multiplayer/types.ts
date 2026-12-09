@@ -48,6 +48,8 @@ export interface PrivatePlayerState {
   secretValue?: unknown;
   numericBounds?: NumericActionBounds | null;
   error?: PrivateErrorNotice | null;
+  /** 실시간 게임 엔진의 내 비밀 화면 데이터 (JSON 문자열) */
+  gameViewJson?: string | null;
   updatedAt: number;
 }
 
@@ -65,6 +67,8 @@ export interface PublicRoomState {
   lastActionLog: string | null;
   winnerRole?: PlayerRole | null;
   gamePublic?: Record<string, unknown> | null;
+  /** 실시간 게임 엔진의 공용 화면 데이터 (JSON 문자열) */
+  gameViewJson?: string | null;
   updatedAt: number;
 }
 

@@ -7,6 +7,8 @@ import type {
   PrivatePlayerState,
   PublicRoomState,
 } from './types';
+import { getEngine } from './engines';
+import { safeParse } from './engine';
 
 /** 12 hours in milliseconds: active rooms within 12h are never overwritten */
 export const ROOM_TTL_MS = 12 * 60 * 60 * 1000;
@@ -188,6 +190,13 @@ export function validatePlayerInput(
     };
   }
 
+  // 진짜 규칙 엔진 게임: 차례·범위 판정은 엔진이 담당
+  if (input.type === 'GAME_ACTION' && getEngine(hostState.selectedGame)) {
+    return hostState.stage === 'game'
+      ? { status: 'accepted' }
+      : { status: 'invalid', reason: '경기가 진행 중이 아닙니다.' };
+  }
+
   // During active game: enforce round match
   if (input.round !== hostState.round) {
     return {
@@ -322,6 +331,11 @@ export function applyValidatedInput(
         },
       };
     }
+  }
+
+  if (input.type === 'GAME_ACTION') {
+    const applied = applyEngineAction(hostState, role, input.payload?.actionJson, now);
+    return { ...applied, lastInputId: nextLastInputId };
   }
 
   // Active game secret-number / bid commitment turn handler (works across all hidden-info rounds)
@@ -467,4 +481,109 @@ export function applyValidatedInput(
     ...hostState,
     lastInputId: nextLastInputId,
   };
+}
+
+/* ------------------------------------------------------------------ */
+/* 실시간 게임 엔진 (게임별 진짜 규칙) 연동                              */
+/* ------------------------------------------------------------------ */
+
+const ENGINE_STATE_KEY = 'engineJson';
+
+function engineErrorNotice(message: string, now: number) {
+  return { id: `engine-${now}-${Math.random().toString(36).slice(2, 6)}`, message, ts: now };
+}
+
+/** 엔진 상태를 공용/개인 스냅샷으로 투영 (경기 종료 시 결과 단계로 전환, 승자 +1 피스) */
+export function projectEngineState(
+  host: HostAuthoritativeState,
+  engineState: unknown,
+  now: number,
+  log: string | null,
+  wasFinished = false
+): HostAuthoritativeState {
+  const engine = getEngine(host.selectedGame);
+  if (!engine) return host;
+  const names = host.publicSnapshot.names;
+  const outcome = engine.outcome(engineState);
+  const finished = Boolean(outcome);
+  const pieces = { ...host.publicSnapshot.pieces };
+  if (outcome && !wasFinished) pieces[outcome.winner] += 1;
+  const stage = finished ? 'result' : 'game';
+  const turn = finished ? null : engine.turn(engineState);
+  const banner = engine.banner(engineState, names);
+
+  const privateOf = (role: PlayerRole): PrivatePlayerState => ({
+    canAct: !finished,
+    prompt: banner,
+    allowedActions: finished ? [] : ['GAME_ACTION'],
+    secretLabel: null,
+    secretValue: null,
+    numericBounds: null,
+    error: null,
+    gameViewJson: JSON.stringify(engine.privateView(engineState, role)),
+    updatedAt: now,
+  });
+
+  return {
+    ...host,
+    stage,
+    phase: 'engine',
+    turn,
+    secretData: { ...host.secretData, [ENGINE_STATE_KEY]: JSON.stringify(engineState) },
+    publicSnapshot: {
+      ...host.publicSnapshot,
+      stage,
+      phase: 'engine',
+      turn,
+      scores: engine.scores(engineState),
+      pieces,
+      winnerRole: outcome?.winner ?? null,
+      statusBanner: outcome ? `${names[outcome.winner]} 최종 승리! (+1 피스) · ${outcome.summary}` : banner,
+      lastActionLog: log ?? host.publicSnapshot.lastActionLog,
+      gameViewJson: JSON.stringify(engine.publicView(engineState)),
+      updatedAt: now,
+    },
+    privateSnapshots: { p1: privateOf('p1'), p2: privateOf('p2') },
+  };
+}
+
+/** 공용 화면에서 선택한 게임을 진짜 규칙 엔진으로 시작 */
+export function startEngineGame(host: HostAuthoritativeState, now: number = Date.now()): HostAuthoritativeState | null {
+  const engine = getEngine(host.selectedGame);
+  if (!engine) return null;
+  const state = engine.init(host.publicSnapshot.names);
+  return projectEngineState(
+    { ...host, round: 1, publicSnapshot: { ...host.publicSnapshot, round: 1, winnerRole: null } },
+    state,
+    now,
+    '공용 화면에서 경기를 시작했습니다.'
+  );
+}
+
+/** 폰(p1/p2) 또는 공용 화면의 게임 행동을 엔진에 적용 */
+export function applyEngineAction(
+  host: HostAuthoritativeState,
+  actor: PlayerRole | 'display',
+  actionJson: unknown,
+  now: number = Date.now()
+): HostAuthoritativeState {
+  const engine = getEngine(host.selectedGame);
+  const current = safeParse<unknown>(host.secretData[ENGINE_STATE_KEY]);
+  const fail = (message: string): HostAuthoritativeState => {
+    if (actor === 'display') return host;
+    return {
+      ...host,
+      privateSnapshots: {
+        ...host.privateSnapshots,
+        [actor]: { ...host.privateSnapshots[actor], error: engineErrorNotice(message, now), updatedAt: now },
+      },
+    };
+  };
+  if (!engine || current === null) return fail('게임이 진행 중이 아닙니다.');
+  if (engine.outcome(current)) return fail('이미 끝난 경기입니다.');
+  const action = safeParse<unknown>(actionJson);
+  if (!action || typeof action !== 'object') return fail('행동 형식이 올바르지 않습니다.');
+  const res = engine.apply(current, actor, action);
+  if ('error' in res) return fail(res.error);
+  return projectEngineState(host, res.state, now, res.log ?? null);
 }

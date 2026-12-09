@@ -4,7 +4,14 @@ import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
 
-export default defineConfig(() => {
+export default defineConfig(({ mode }) => {
+  // 테스트 전용: `vite build --mode fakefb` 이면 Firebase를 탭 간 가짜 DB로 대체 (배포 빌드에는 영향 없음)
+  const fakeFb: Record<string, string> = mode === 'fakefb'
+    ? {
+        'firebase/database': path.resolve(__dirname, 'test-support/fakeFirebaseDatabase.ts'),
+        'firebase/app': path.resolve(__dirname, 'test-support/fakeFirebaseApp.ts'),
+      }
+    : {};
   return {
     // GitHub Pages(/dp/) 등 하위 경로에서도 동작하도록 상대 경로로 빌드
     base: './',
@@ -32,6 +39,7 @@ export default defineConfig(() => {
     ],
     resolve: {
       alias: {
+        ...fakeFb,
         '@': path.resolve(__dirname, '.'),
       },
     },

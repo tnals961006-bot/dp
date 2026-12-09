@@ -19,6 +19,7 @@ import { BorderBeamCard } from './common/BorderBeamCard';
 import { PieceBadge } from './common/PieceBadge';
 import { BrandCrest, GameEmblem, GAME_ACCENT } from './common/GameEmblem';
 import { MultiplayerHub } from './multiplayer/MultiplayerHub';
+import { ScaleControl } from './common/ScaleControl';
 
 interface LobbyProps {
   players: PlayersMap;
@@ -61,6 +62,7 @@ export function Lobby({
           </div>
 
           <div className="flex items-center gap-2 shrink-0 sm:gap-2.5">
+            <ScaleControl onClick={() => sound.click()} />
             <button
               type="button"
               onClick={() => sound.toggleMute()}

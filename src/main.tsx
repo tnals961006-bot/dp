@@ -1,6 +1,10 @@
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
+import { initDisplayScale } from './utils/displayScale';
+
+// 큰 TV(스탠바이미) 화면에서 자동 확대
+initDisplayScale();
 
 createRoot(document.getElementById('root')!).render(<App />);
 

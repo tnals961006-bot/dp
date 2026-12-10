@@ -336,11 +336,10 @@ export function PointGomokuDisplayView({
       >
         {/* 좌측/중앙: 대형 바둑판 */}
         <div
-          className="relative lg:col-span-7 xl:col-span-8"
-          style={
+          className={
             mode === 'multiplayer-display'
-              ? { width: 'min(100%, calc(var(--u) * 26))', marginInline: 'auto' }
-              : undefined
+              ? 'relative mx-auto w-full max-w-[470px] lg:col-span-6'
+              : 'relative lg:col-span-7 xl:col-span-8'
           }
         >
           <GobanBoard
@@ -389,7 +388,7 @@ export function PointGomokuDisplayView({
 
         {/* 우측: 단계별 조작 및 결과 공개 패널 */}
         <div
-          className="flex flex-col gap-4 border border-[#2C344A] bg-[#10131D]/95 p-5 backdrop-blur-[2px] lg:col-span-5 xl:col-span-4"
+          className={`flex flex-col gap-4 border border-[#2C344A] bg-[#10131D]/95 p-5 backdrop-blur-[2px] ${mode === 'multiplayer-display' ? 'lg:col-span-6' : 'lg:col-span-5 xl:col-span-4'}`}
           style={{
             backgroundImage:
               'linear-gradient(180deg, rgba(255,240,200,0.03) 0%, transparent 32%)',

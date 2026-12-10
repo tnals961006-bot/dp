@@ -12,6 +12,7 @@ import { GameEmblem } from '../common/GameEmblem';
 import { isMultiplayerReady } from '../../multiplayer/engines';
 import { safeParse } from '../../multiplayer/engine';
 import { EngineDisplay } from '../../multiplayer/views';
+import { AutoFit } from './arena/AutoFit';
 import { ArenaStage, ChamferBox, HexPiece, HudTag, Nameplate, P_THEME, PIECE_IMG } from './arena/Arena';
 import { CountdownOverlay, useCountdownOnStart } from './arena/Countdown';
 import { ResultSequence, useResultOnFinish, type ResultPhase } from './arena/ResultSequence';
@@ -384,7 +385,7 @@ export function DisplayRoomView({ roomSync, sound }: DisplayRoomViewProps) {
         bg="rgba(10,8,9,0.86)"
         className="absolute"
         style={{ left: u(2.5), right: u(2.5), top: u(6.8), bottom: u(9.6) }}
-        innerClassName="overflow-auto"
+        innerClassName="overflow-hidden"
         innerStyle={{ padding: `${u(1.2)} ${u(1.6)}` }}
       >
         {roomSync.paused && (
@@ -394,13 +395,15 @@ export function DisplayRoomView({ roomSync, sound }: DisplayRoomViewProps) {
           </div>
         )}
         {engineView && selectedGameDef ? (
-          <EngineDisplay
-            gameId={selectedGameDef.id}
-            view={engineView}
-            names={publicState.names}
-            sound={sound}
-            onAction={(a) => void roomSync.displayGameAction(a)}
-          />
+          <AutoFit>
+            <EngineDisplay
+              gameId={selectedGameDef.id}
+              view={engineView}
+              names={publicState.names}
+              sound={sound}
+              onAction={(a) => void roomSync.displayGameAction(a)}
+            />
+          </AutoFit>
         ) : (
           <div className="flex h-full items-center justify-center text-center" style={{ fontSize: u(1.8) }}>
             {publicState.statusBanner}

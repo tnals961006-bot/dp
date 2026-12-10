@@ -7,9 +7,9 @@ const u = (n: number) => `calc(var(--u)*${n})`;
 /** 게임 → 판 결과로 넘어가는 순간을 잡음 */
 export function useResultOnFinish(stage: string | undefined): [boolean, () => void] {
   const prev = useRef(stage);
-  const [on, setOn] = useState(false);
+  const [on, setOn] = useState(stage === 'result');
   useEffect(() => {
-    if (prev.current === 'game' && stage === 'result') setOn(true);
+    if (prev.current !== 'result' && stage === 'result') setOn(true);
     if (stage !== 'result') setOn(false);
     prev.current = stage;
   }, [stage]);
@@ -24,6 +24,7 @@ export type ResultPhase = 'title' | 'fly' | 'landed';
  */
 export function ResultSequence({
   winner,
+  recap,
   winnerName,
   summary,
   onPhase,
@@ -32,6 +33,7 @@ export function ResultSequence({
   onLand,
 }: {
   winner: Role;
+  recap?: React.ReactNode;
   winnerName: string;
   summary: string;
   onPhase: (p: ResultPhase) => void;
@@ -85,12 +87,12 @@ export function ResultSequence({
       />
 
       {/* 제목 */}
-      <div className="absolute inset-x-0 flex flex-col items-center text-center" style={{ top: u(10), gap: u(1.4) }}>
+      <div className="absolute inset-x-0 flex flex-col items-center text-center" style={{ top: u(recap ? 6 : 10), gap: u(1.4) }}>
         <p className="hdp-fade-up text-[#E9DDBF]" style={{ fontSize: u(1.6) }}>판 결과</p>
         <h2
           className="hdp-title-in font-kr-display font-black"
           style={{
-            fontSize: u(9.5),
+            fontSize: u(recap ? 5 : 9.5),
             lineHeight: 1.05,
             background: left
               ? 'linear-gradient(180deg,#FFF6D8 0%,#F5DC93 45%,#A97B28 100%)'
@@ -154,7 +156,8 @@ export function ResultSequence({
               이번 판 승리 · 피스 +1
             </span>
           </div>
-          <div className="hdp-fade-up absolute inset-x-0 flex justify-center" style={{ top: u(36), gap: u(1.4) }}>
+          {recap && <div className="absolute inset-x-[10%]" style={{top:u(24)}}>{recap}</div>}
+          <div className="hdp-fade-up absolute inset-x-0 flex justify-center" style={{ top: u(recap ? 41 : 36), gap: u(1.4) }}>
             <button
               type="button"
               onClick={onNext}

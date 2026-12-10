@@ -77,7 +77,7 @@ export function WallGoMpDisplay({
       prevPhase.current !== v.phase &&
       (v.phase === 'finished' || v.phase === 'draw')
     ) {
-      sound.gameVictory();
+      sound.dramaticReveal();
     }
     prevPhase.current = v.phase;
   }, [v.phase, sound]);

@@ -1,3 +1,4 @@
+import { tensionAudio } from '../utils/tensionAudio';
 import { useCallback, useRef } from 'react';
 import { useLocalStorage } from './useLocalStorage';
 import type { SoundEffects } from '../games/types';
@@ -199,10 +200,20 @@ export function useSound(options: UseSoundOptions = {}): SoundEffects {
   }, [getContext, scheduleTone]);
 
   const toggleMute = useCallback(() => {
+    if (enabled && isMuted) {
+      ctxRef.current ??= createAudioContext();
+      void ctxRef.current?.resume().catch(() => undefined);
+    }
     setIsMuted((prev) => !prev);
-  }, [setIsMuted]);
+  }, [enabled, isMuted, setIsMuted]);
 
   return {
+    audioReady: ctxRef.current?.state === 'running',
+    ...tensionAudio(() => {
+      if (document.hidden) return null;
+      const ctx = getContext();
+      return ctx?.state === 'running' ? ctx : null;
+    }, scheduleTone),
     isMuted,
     toggleMute,
     playClick: click,

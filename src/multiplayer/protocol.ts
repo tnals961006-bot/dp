@@ -9,6 +9,8 @@ import type {
   RoomRole,
 } from './types';
 import { getEngine, MULTIPLAYER_ENGINES } from './engines';
+import { finalMoment, hitPeak, type Peak, type DecisiveMoment } from '../utils/decisiveMomentBuilders';
+import type { HSPublicView } from '../games/HitStay/mp/HitStayDisplay';
 import { safeParse } from './engine';
 import {
   advanceSeries, createSeries, finishSet, projectSeriesPrivate, projectSeriesPublic,
@@ -662,6 +664,11 @@ export function projectEngineState(
   const names = host.publicSnapshot.names;
   const outcome = engine.outcome(engineState);
   const finished = Boolean(outcome);
+  const view = engine.publicView(engineState);
+  const peak = host.selectedGame === 'hit-stay'
+    ? hitPeak(view as HSPublicView, safeParse<Peak>(host.secretData?.peakJson)) : null;
+  const moment = outcome && host.selectedGame
+    ? peak?.moment ?? finalMoment(host.selectedGame, view, outcome.winner) : null;
   const pieces = { ...host.publicSnapshot.pieces };
   if (outcome && !wasFinished) pieces[outcome.winner] += 1;
   const stage = finished ? 'result' : 'game';
@@ -686,7 +693,7 @@ export function projectEngineState(
     stage,
     phase: 'engine',
     turn,
-    secretData: { ...host.secretData, [ENGINE_STATE_KEY]: JSON.stringify(engineState) },
+    secretData: { ...host.secretData, ...(peak ? { peakJson: JSON.stringify(peak) } : {}), [ENGINE_STATE_KEY]: JSON.stringify(engineState) },
     publicSnapshot: {
       ...host.publicSnapshot,
       stage,
@@ -697,7 +704,8 @@ export function projectEngineState(
       winnerRole: outcome?.winner ?? null,
       statusBanner: outcome ? `${names[outcome.winner]} 최종 승리! (+1 피스) · ${outcome.summary}` : banner,
       lastActionLog: log ?? host.publicSnapshot.lastActionLog,
-      gameViewJson: JSON.stringify(engine.publicView(engineState)),
+      gameViewJson: JSON.stringify(view),
+      momentJson: moment ? JSON.stringify(moment) : null,
       updatedAt: now,
     },
     privateSnapshots: { p1: privateOf('p1'), p2: privateOf('p2') },
@@ -775,5 +783,6 @@ export function applyEngineAction(
   const projected = projectEngineState(host, res.state, now, res.log ?? null);
   if (!series) return projected;
   const result = engine.outcome(res.state) ?? (isDraw(projected.publicSnapshot) ? 'draw' : null);
-  return seriesSnapshot(projected, result ? finishSet(series, result, now) : series, now);
+  return seriesSnapshot(projected, result ? finishSet(series, result, now,
+    safeParse<DecisiveMoment>(projected.publicSnapshot.momentJson)) : series, now);
 }

@@ -12,6 +12,16 @@ export function PointGomokuMpDisplay({
 }: EngineDisplayProps) {
   const state = view as PGPublicState;
   const { turnNumber, revealStep } = state;
+  const count = revealStep ? 2 : Number(state.bidSubmitted.p1) + Number(state.bidSubmitted.p2);
+  const previous = useRef({count, turnNumber, revealStep});
+  useEffect(() => {
+    const prev = previous.current;
+    if (prev.turnNumber === turnNumber) {
+      if (count > prev.count) sound.lockAction();
+      if (prev.revealStep === 'countdown' && revealStep === 'bids') sound.dramaticReveal();
+    }
+    previous.current = {count, turnNumber, revealStep};
+  }, [count, turnNumber, revealStep, sound]);
   const dispatch = useRef(onAction);
   dispatch.current = onAction;
 

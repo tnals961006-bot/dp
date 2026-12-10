@@ -1,3 +1,4 @@
+import { DecisiveMomentCard, type DecisiveMoment } from '../common/DecisiveMomentCard';
 import { useEffect, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { ArrowLeft, LogOut, Volume2, VolumeX, X } from 'lucide-react';
@@ -62,11 +63,12 @@ function IconButton({ label, onClick, children }: { label: string; onClick: () =
 }
 
 export function DisplayRoomView({ roomSync, sound }: DisplayRoomViewProps) {
-  const [audioUnlocked, setAudioUnlocked] = useState<boolean>(false);
+  const [audioUnlocked, setAudioUnlocked] = useState<boolean>(!!sound.audioReady);
   const [pickerOpen, setPickerOpen] = useState<boolean>(false);
   useWakeLock(true);
 
   const { roomCode, publicState, presence } = roomSync;
+  const moment = safeParse<DecisiveMoment>(publicState?.momentJson);
   const series = safeParse<SeriesPublicView>(publicState?.seriesViewJson);
   const connected = { p1: Boolean(presence.p1?.connected), p2: Boolean(presence.p2?.connected) };
   const justJoined = useJustJoined(connected, () => sound.click());
@@ -100,13 +102,13 @@ export function DisplayRoomView({ roomSync, sound }: DisplayRoomViewProps) {
   const joinUrl = buildRoomJoinUrl(origin, pathname, roomCode);
   const shortUrl = `${window.location.host}${pathname.replace(/\/$/, '')}`;
 
-  const soundButton = !audioUnlocked ? (
+  const soundButton = !audioUnlocked && !sound.audioReady ? (
     <button
       type="button"
       onClick={() => {
         setAudioUnlocked(true);
         if (sound.isMuted) sound.toggleMute();
-        sound.reveal();
+        sound.click();
       }}
       className="hdp-chamfer hdp-chamfer-sm bg-[#D4A84B] font-bold text-[#1A1206] transition-colors hover:bg-[#F5DC93]"
       style={{ height: u(3.6), padding: `0 ${u(1.4)}`, fontSize: u(1.2) }}
@@ -138,6 +140,7 @@ export function DisplayRoomView({ roomSync, sound }: DisplayRoomViewProps) {
   if (series && series.phase !== 'in-game' && !showingLastMove(series)) {
     return (
       <ArenaStage dim={0.62}>
+        <div className="absolute z-10" style={{ right: u(.5), top: u(.25) }}>{soundButton}</div>
         <SeriesDisplay s={series} names={publicState.names} paused={roomSync.paused} sound={sound} />
       </ArenaStage>
     );
@@ -456,6 +459,7 @@ export function DisplayRoomView({ roomSync, sound }: DisplayRoomViewProps) {
       {isResult && showResult && winner && (
         <ResultSequence
           winner={winner}
+          recap={moment && <DecisiveMomentCard moment={moment} names={publicState.names} tv />}
           winnerName={publicState.names[winner]}
           summary={summary}
           onPhase={(ph) => {
@@ -480,8 +484,8 @@ export function DisplayRoomView({ roomSync, sound }: DisplayRoomViewProps) {
       {counting && (
         <CountdownOverlay
           unit="var(--u)"
-          onTick={(n) => sound.countdownTick(n)}
-          onStart={() => sound.reveal()}
+          onTick={(n) => sound.heartbeatTick(n)}
+          onStart={() => sound.dramaticReveal()}
           onDone={endCount}
         />
       )}

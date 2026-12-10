@@ -58,6 +58,7 @@ export interface PrivatePlayerState {
 }
 
 export interface PublicRoomState {
+  momentJson?: string | null;
   seriesViewJson?: string;
   sessionId?: number;
   roomCode: string;

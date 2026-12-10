@@ -261,6 +261,14 @@ export function HitStayPhone({
         </div>
       )}
 
+      {pub.phase === 'fold-result' && pub.fold?.winner === role && !pub.fold.revealed && (
+        <HoldToConfirmButton variant={role === 'p1' ? 'gold' : 'steel'}
+          onConfirm={() => send({ type: 'SHOW_HAND', round: pub.round })}
+          hint="0.6초 길게 누르면 모두에게 공개됩니다">
+          내 패 공개
+        </HoldToConfirmButton>
+      )}
+
       {/* 라운드 종료 후 다음 단계 */}
       {(pub.phase === 'showdown' || pub.phase === 'fold-result') && (
         <button

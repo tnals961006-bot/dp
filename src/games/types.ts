@@ -39,6 +39,10 @@ export interface MatchOutcome {
 }
 
 export interface SoundEffects {
+  audioReady?: boolean;
+  lockAction: () => void;
+  heartbeatTick: (seconds:number) => void;
+  dramaticReveal: () => void;
   isMuted: boolean;
   toggleMute: () => void;
   playClick: () => void;

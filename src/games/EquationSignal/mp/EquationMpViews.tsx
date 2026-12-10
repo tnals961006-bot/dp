@@ -36,7 +36,7 @@ export function EquationMpDisplay({ view, names, sound, onAction }: EngineDispla
 
   useEffect(() => {
     if (prevPhase.current !== v.phase && (v.phase === 'finished' || v.phase === 'draw')) {
-      sound.gameVictory();
+      sound.dramaticReveal();
     }
     prevPhase.current = v.phase;
   }, [v.phase, sound]);

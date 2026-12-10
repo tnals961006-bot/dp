@@ -12,9 +12,9 @@
   --color-deathmatch: #C0392B;
   --color-emerald-win: #2ECC71;
 
-  --font-display: "Cinzel", Georgia, serif;
+  --font-display: "Bodoni Moda", "Cinzel", Georgia, serif;
   --font-kr-display: "Noto Serif KR", "Nanum Myeongjo", serif;
-  --font-sans: "Plus Jakarta Sans", "Noto Sans KR", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: "Pretendard", "Plus Jakarta Sans", "Noto Sans KR", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
@@ -82,7 +82,7 @@
 
 
 /* ───────── 로비: 무대(스테이지) ───────── */
-.font-kr-display { font-family: var(--font-kr-display); }
+.font-kr-display { font-family: var(--font-kr-display); letter-spacing: -0.03em; }
 
 .hdp-stage {
   position: relative;
@@ -227,4 +227,19 @@
 .hdp-land { animation: hdp-land 0.45s ease-out; }
 @media (prefers-reduced-motion: reduce) {
   .hdp-count-pop, .hdp-flash, .hdp-title-in, .hdp-fade-up, .hdp-fly, .hdp-land { animation-duration: 0.01s; }
+}
+
+/* ───────── 첫 화면 마감: 샴페인→브론즈 테두리, 미세 노이즈 ───────── */
+.hdp-goldline {
+  padding: 1px;
+  background: linear-gradient(160deg, #F3E3B8 0%, #C9A55A 35%, #6E5124 100%);
+}
+.hdp-noise::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.07;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.6 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
 }

@@ -1,3 +1,8 @@
+import 'pretendard/dist/web/static/pretendard-dynamic-subset.css';
+import '@fontsource/bodoni-moda/500.css';
+import '@fontsource/bodoni-moda/600.css';
+import '@fontsource/bodoni-moda/700.css';
+import '@fontsource/bodoni-moda/600-italic.css';
 import '@fontsource/cinzel/500.css';
 import '@fontsource/cinzel/600.css';
 import '@fontsource/cinzel/700.css';

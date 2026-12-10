@@ -25,6 +25,8 @@ import { EquationRow } from './EquationRow';
 import { VirtualKeypad } from './VirtualKeypad';
 import { OptionsScreen, SecretSetupPhase } from './SecretSetupPhase';
 
+const BASE_URL = import.meta.env.BASE_URL;
+
 export function EquationSignalGame({
   players,
   sound,
@@ -50,14 +52,14 @@ export function EquationSignalGame({
   const [winnerId, setWinnerId] = useState<PlayerId | null>(null);
   const [resetKey, setResetKey] = useState<number>(0);
 
-  // Vibrate on turn arrival during playing phase
+  // 차례 전환 진동
   useEffect(() => {
     if (phase === 'playing') {
       vibrateTurnArrival();
     }
   }, [phase, turnPlayer]);
 
-  // Fire victory confetti + fanfare when entering reveal-summary with a winner
+  // 승자 확정 시 연출
   useEffect(() => {
     if (phase === 'reveal-summary' && winnerId) {
       fireConfetti(winnerId === 'player1' ? 'p1' : 'p2', true);
@@ -136,7 +138,7 @@ export function EquationSignalGame({
       sound.cardFlip();
     }
 
-    // Outcome resolution (UNCHANGED rule logic)
+    // 승패 판정 로직 (규칙 유지)
     if (turnPlayer === 'player1') {
       if (isSolved) {
         if (lastChanceEnabled) {
@@ -185,7 +187,7 @@ export function EquationSignalGame({
     turnPlayer,
   ]);
 
-  // Keyboard support during deduction
+  // 키보드 입력 지원
   useEffect(() => {
     if (phase !== 'playing') return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -273,14 +275,14 @@ export function EquationSignalGame({
     );
   }
 
-  // Reveal Answers & Final Verdict (Win or Draw)
+  // 정답 공개 및 최종 판정 (승리 또는 무승부)
   if (phase === 'reveal-summary' || phase === 'draw-summary') {
     const isDraw = phase === 'draw-summary';
-    const winnerAccent = winnerId === 'player1' ? '#D4A84B' : '#93B5D6';
-    const winnerSymbol = winnerId === 'player1' ? 'P1 ●' : 'P2 ◆';
+    const winnerAccent = winnerId === 'player1' ? '#EAC46D' : '#93B5D6';
+    const winnerSymbol = winnerId === 'player1' ? '●' : '◆';
 
     return (
-      <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col items-center justify-center py-4">
+      <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col items-center justify-center py-4 pb-24 sm:pb-4">
         <BorderBeamCard
           active
           variant={isDraw ? 'gold' : winnerId === 'player1' ? 'gold' : 'steel'}
@@ -290,49 +292,65 @@ export function EquationSignalGame({
           <div className="text-center">
             <div
               className="mx-auto flex h-16 w-16 items-center justify-center border bg-[#0B0D14]"
-              style={{ borderColor: isDraw ? '#D4A84B' : winnerAccent }}
+              style={{
+                borderColor: isDraw ? '#EAC46D' : winnerAccent,
+                boxShadow: 'inset 0 1px 0 rgba(255, 240, 200, 0.2)',
+              }}
             >
               <Crown
                 className="h-8 w-8"
-                style={{ color: isDraw ? '#D4A84B' : winnerAccent }}
+                style={{ color: isDraw ? '#EAC46D' : winnerAccent }}
                 aria-hidden="true"
               />
             </div>
 
-            <p className="mt-4 font-display text-xs tracking-[0.24em] text-[#8B93A7]">
-              {isDraw ? 'SIMULTANEOUS SOLVE · DRAW' : 'EQUATION CRACKED'}
+            <p className="mt-4 font-sans text-xs font-semibold tracking-wider text-[#EAC46D]">
+              {isDraw ? '동시 해독 무승부' : '비밀 수식 해독 완료'}
             </p>
 
-            <h2 className="mt-2 text-3xl font-bold text-[#F3F4F6]">
+            <h2 className="font-kr-display mt-2 text-3xl font-bold text-[#F6EEDC]">
               {isDraw ? (
-                '동시 해독 무승부!'
+                '동시 해독 무승부'
               ) : (
                 <>
                   <span style={{ color: winnerAccent }}>
                     {winnerSymbol} {winnerId ? players[winnerId].name : ''}
                   </span>{' '}
-                  해독 성공!
+                  해독 성공
                 </>
               )}
             </h2>
 
-            <p className="mt-1.5 text-sm text-[#B4BCCF]">
+            <p className="mt-1.5 font-sans text-sm text-[#CBD2E1]">
               {isDraw
-                ? '후공이 마지막 동점 기회에서 극적으로 정답을 맞혔습니다! 양측의 비밀 수식을 공개합니다.'
-                : '양 플레이어가 숨겨 둔 9칸 비밀 정답 수식이 모두 공개되었습니다.'}
+                ? '후공이 마지막 동점 기회에서 정답을 맞혔습니다. 양측의 비밀 수식을 공개합니다.'
+                : '양 참가자가 숨겨 둔 9칸 비밀 정답 수식이 모두 공개되었습니다.'}
             </p>
           </div>
 
-          {/* Both Secret Equations Revealed */}
+          {/* 양측 비밀 수식 공개 */}
           <div className="mt-6 space-y-4 border-y border-[#283044] py-5">
             <div>
-              <div className="mb-1.5 flex items-center justify-between text-xs">
-                <span className="font-bold text-[#D4A84B]">
-                  P1 ● {players.player1.name}의 비밀 정답 수식
+              <div className="mb-1.5 flex items-center justify-between font-sans text-xs">
+                <span className="inline-flex items-center gap-1.5 font-kr-display font-bold text-[#EAC46D]">
+                  <img
+                    src={`${BASE_URL}piece-gold-3d.webp`}
+                    alt=""
+                    aria-hidden="true"
+                    className="h-4 w-4 object-contain"
+                    onError={(e) => {
+                      e.currentTarget.style.display = 'none';
+                    }}
+                  />
+                  ● {players.player1.name}의 비밀 정답 수식
                 </span>
-                <span className="font-mono tabular-nums text-[#8B93A7]">
-                  P2 ◆ {players.player2.name} 추리{' '}
-                  <CountUpNumber value={guesses.player2.length} suffix="회" />
+                <span className="tabular-nums text-[#9CA3AF]">
+                  ◆ {players.player2.name} 추리{' '}
+                  <CountUpNumber
+                    value={guesses.player2.length}
+                    suffix="회"
+                    className="font-display text-[#F6EEDC]"
+                  />
                 </span>
               </div>
               <EquationRow
@@ -343,13 +361,26 @@ export function EquationSignalGame({
             </div>
 
             <div>
-              <div className="mb-1.5 flex items-center justify-between text-xs">
-                <span className="font-bold text-[#93B5D6]">
-                  P2 ◆ {players.player2.name}의 비밀 정답 수식
+              <div className="mb-1.5 flex items-center justify-between font-sans text-xs">
+                <span className="inline-flex items-center gap-1.5 font-kr-display font-bold text-[#93B5D6]">
+                  <img
+                    src={`${BASE_URL}piece-blue-3d.webp`}
+                    alt=""
+                    aria-hidden="true"
+                    className="h-4 w-4 object-contain"
+                    onError={(e) => {
+                      e.currentTarget.style.display = 'none';
+                    }}
+                  />
+                  ◆ {players.player2.name}의 비밀 정답 수식
                 </span>
-                <span className="font-mono tabular-nums text-[#8B93A7]">
-                  P1 ● {players.player1.name} 추리{' '}
-                  <CountUpNumber value={guesses.player1.length} suffix="회" />
+                <span className="tabular-nums text-[#9CA3AF]">
+                  ● {players.player1.name} 추리{' '}
+                  <CountUpNumber
+                    value={guesses.player1.length}
+                    suffix="회"
+                    className="font-display text-[#F6EEDC]"
+                  />
                 </span>
               </div>
               <EquationRow
@@ -365,7 +396,11 @@ export function EquationSignalGame({
               <button
                 type="button"
                 onClick={handleRematch}
-                className="inline-flex min-h-[56px] w-full max-w-sm items-center justify-center gap-2 bg-[#D4A84B] px-8 py-3 text-base font-bold text-[#0B0D14] transition-colors hover:bg-[#EAC46D] whitespace-nowrap"
+                className="inline-flex min-h-[56px] w-full max-w-sm items-center justify-center gap-2 bg-gradient-to-b from-[#EAC46D] to-[#C89B3C] px-8 py-3 font-sans text-base font-bold text-[#0B0D14] transition-all hover:brightness-105 whitespace-nowrap"
+                style={{
+                  boxShadow:
+                    'inset 0 1px 0 rgba(255, 248, 225, 0.5), 0 10px 24px -8px rgba(212, 168, 75, 0.45)',
+                }}
               >
                 <RotateCcw className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>무승부 — 새 수식으로 재대결</span>
@@ -374,7 +409,11 @@ export function EquationSignalGame({
               <button
                 type="button"
                 onClick={handleConfirmMatchEnd}
-                className="inline-flex min-h-[56px] w-full max-w-sm items-center justify-center gap-2 bg-[#D4A84B] px-8 py-3 text-base font-bold text-[#0B0D14] transition-colors hover:bg-[#EAC46D] whitespace-nowrap"
+                className="inline-flex min-h-[56px] w-full max-w-sm items-center justify-center gap-2 bg-gradient-to-b from-[#EAC46D] to-[#C89B3C] px-8 py-3 font-sans text-base font-bold text-[#0B0D14] transition-all hover:brightness-105 whitespace-nowrap"
+                style={{
+                  boxShadow:
+                    'inset 0 1px 0 rgba(255, 248, 225, 0.5), 0 10px 24px -8px rgba(212, 168, 75, 0.45)',
+                }}
               >
                 <span>최종 결과 확인</span>
                 <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -386,10 +425,10 @@ export function EquationSignalGame({
     );
   }
 
-  // PLAYING PHASE (Deduction)
+  // 추리 진행 단계
   const isP1Turn = turnPlayer === 'player1';
-  const turnAccent = isP1Turn ? '#D4A84B' : '#93B5D6';
-  const turnSymbol = isP1Turn ? 'P1 ●' : 'P2 ◆';
+  const turnAccent = isP1Turn ? '#EAC46D' : '#93B5D6';
+  const turnSymbol = isP1Turn ? '●' : '◆';
   const turnVariant = isP1Turn ? 'gold' : 'steel';
 
   const viewedGuesses = guesses[viewingBoard];
@@ -405,8 +444,8 @@ export function EquationSignalGame({
       : null);
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col justify-between gap-3.5 px-1">
-      {/* Top Board Switcher Tabs with BorderBeamCard on Active Player */}
+    <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col justify-between gap-3.5 px-1 pb-24 sm:pb-4">
+      {/* 상단 추리 보드 전환 탭 */}
       <div
         role="tablist"
         aria-label="추리 보드 전환"
@@ -415,8 +454,10 @@ export function EquationSignalGame({
         {(['player1', 'player2'] as const).map((pid) => {
           const isSelected = viewingBoard === pid;
           const isCurrentTurn = turnPlayer === pid;
-          const accent = pid === 'player1' ? '#D4A84B' : '#93B5D6';
-          const sym = pid === 'player1' ? 'P1 ●' : 'P2 ◆';
+          const accent = pid === 'player1' ? '#EAC46D' : '#93B5D6';
+          const sym = pid === 'player1' ? '●' : '◆';
+          const pieceFile =
+            pid === 'player1' ? 'piece-gold-3d.webp' : 'piece-blue-3d.webp';
 
           return (
             <BorderBeamCard
@@ -432,32 +473,50 @@ export function EquationSignalGame({
                   sound.click();
                   setViewingBoard(pid);
                 }}
-                className={`flex min-h-[54px] w-full items-center justify-between gap-2 px-4 py-2.5 text-left transition-colors ${
+                className={`flex min-h-[56px] w-full items-center justify-between gap-2 px-4 py-2.5 text-left transition-colors ${
                   isSelected
-                    ? 'bg-[#0B0D14]/65 text-[#F3F4F6]'
-                    : 'bg-transparent text-[#8B93A7] hover:text-[#F3F4F6]'
+                    ? 'bg-[#0B0D14]/70 text-[#F6EEDC]'
+                    : 'bg-transparent text-[#9CA3AF] hover:text-[#F6EEDC]'
                 }`}
               >
-                <div className="min-w-0">
-                  <div
-                    className="truncate text-sm font-bold"
-                    style={{ color: isSelected || isCurrentTurn ? accent : undefined }}
-                  >
-                    {sym} {players[pid].name}
-                  </div>
-                  <div className="text-[11px] text-[#8B93A7]">
-                    {isCurrentTurn ? '현재 추리 차례' : '추리 보드 보기'}
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <img
+                    src={`${BASE_URL}${pieceFile}`}
+                    alt=""
+                    aria-hidden="true"
+                    className="h-6 w-6 shrink-0 object-contain"
+                    onError={(e) => {
+                      e.currentTarget.style.display = 'none';
+                    }}
+                  />
+                  <div className="min-w-0">
+                    <div
+                      className="font-kr-display truncate text-sm font-bold"
+                      style={{
+                        color: isSelected || isCurrentTurn ? accent : undefined,
+                      }}
+                    >
+                      {sym} {players[pid].name}
+                    </div>
+                    <div className="font-sans text-[11px] text-[#9CA3AF]">
+                      {isCurrentTurn ? '현재 추리 차례' : '추리 보드 보기'}
+                    </div>
                   </div>
                 </div>
 
-                <div className="shrink-0 text-right font-mono">
+                <div className="shrink-0 text-right">
                   <div
-                    className="text-xl font-bold"
+                    className="font-display text-2xl font-bold leading-none"
                     style={{ color: accent }}
                   >
-                    <CountUpNumber value={guesses[pid].length} />
+                    <CountUpNumber
+                      value={guesses[pid].length}
+                      className="font-display"
+                    />
                   </div>
-                  <div className="text-[10px] text-[#8B93A7]">시도</div>
+                  <div className="mt-0.5 font-sans text-[10px] text-[#9CA3AF]">
+                    시도
+                  </div>
                 </div>
               </button>
             </BorderBeamCard>
@@ -465,18 +524,18 @@ export function EquationSignalGame({
         })}
       </div>
 
-      {/* Anti-Peeking HoldToPeekBox for Active Player's Secret Target Equation */}
+      {/* 내 비밀 정답 수식 훔쳐보기 방지 홀드 박스 */}
       <HoldToPeekBox
         label={`${turnSymbol} ${players[turnPlayer].name} 내 정답 수식 (길게 눌러 확인)`}
         hint="거실 훔쳐보기 방지 · 손을 떼면 즉시 가려집니다"
         accentColor={turnAccent}
       >
         <div className="py-1 text-center">
-          <p className="text-[11px] text-[#8B93A7]">
+          <p className="font-sans text-[11px] text-[#9CA3AF]">
             {turnSymbol} {players[turnPlayer].name}의 비밀 정답 수식
           </p>
           <p
-            className="mt-1 font-mono text-2xl font-bold tracking-[0.18em] tabular-nums"
+            className="mt-1 font-display text-2xl font-bold tracking-[0.2em] tabular-nums"
             style={{ color: turnAccent }}
           >
             {secrets[turnPlayer]}
@@ -484,48 +543,61 @@ export function EquationSignalGame({
         </div>
       </HoldToPeekBox>
 
-      {/* Last-Chance Alert Banner */}
+      {/* 후공 마지막 기회 알림 배너 */}
       {p1SolvedAwaitingLastChance && (
         <div
           role="status"
-          className="flex items-center gap-2.5 border border-[#EAB308] bg-[#EAB308]/15 px-4 py-2.5 text-xs font-semibold text-[#FDE047] sm:text-sm"
+          className="flex items-center gap-2.5 border border-[#EAC46D]/60 bg-[#D4A84B]/15 px-4 py-2.5 font-sans text-xs font-semibold text-[#F6EEDC] sm:text-sm"
+          style={{ boxShadow: 'inset 0 1px 0 rgba(255, 240, 200, 0.2)' }}
         >
-          <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <Sparkles
+            className="h-4 w-4 shrink-0 text-[#EAC46D]"
+            aria-hidden="true"
+          />
           <span>
-            선공 P1 ● {players.player1.name} 정답 해독! P2 ◆{' '}
+            선공 ● {players.player1.name} 정답 해독 완료 — 후공 ◆{' '}
             {players.player2.name}에게 마지막 동점 추리 기회 1회가 주어집니다.
           </span>
         </div>
       )}
 
-      {/* Deduction History Board */}
-      <div className="flex flex-1 flex-col justify-between border border-[#283044] bg-[#141824] p-4 sm:p-5">
+      {/* 추리 기록 보드 */}
+      <div
+        className="flex flex-1 flex-col justify-between border border-[#2C344A] bg-[#10131D] p-4 sm:p-5"
+        style={{
+          backgroundImage:
+            'linear-gradient(180deg, rgba(255,240,200,0.03) 0%, transparent 28%)',
+          boxShadow: 'inset 0 1px 0 rgba(255, 240, 200, 0.16)',
+        }}
+      >
         <div>
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="font-semibold text-[#F3F4F6]">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 font-sans text-xs">
+            <span className="font-semibold text-[#F6EEDC]">
               <span
+                className="font-kr-display font-bold"
                 style={{
-                  color: viewingBoard === 'player1' ? '#D4A84B' : '#93B5D6',
+                  color: viewingBoard === 'player1' ? '#EAC46D' : '#93B5D6',
                 }}
               >
-                {viewingBoard === 'player1' ? 'P1 ●' : 'P2 ◆'}{' '}
+                {viewingBoard === 'player1' ? '●' : '◆'}{' '}
                 {players[viewingBoard].name}
               </span>
               이(가) {players[getOpponentId(viewingBoard)].name}의 정답을 추리한
               기록
             </span>
 
-            <div className="flex items-center gap-3 text-[11px] text-[#8B93A7]">
-              <span className="inline-flex items-center gap-1">
-                <span className="inline-block h-2.5 w-2.5 bg-[#22C55E]" />
+            {/* 신호등 범례 (정제된 무대 신호 색) */}
+            <div className="flex items-center gap-3 text-[11px] text-[#CBD2E1]">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="inline-block h-2.5 w-2.5 bg-[#2FA36B]" />
                 일치
               </span>
-              <span className="inline-flex items-center gap-1">
-                <span className="inline-block h-2.5 w-2.5 bg-[#EAB308]" />
+              <span className="inline-flex items-center gap-1.5">
+                <span className="inline-block h-2.5 w-2.5 bg-[#E0B43A]" />
                 위치다름
               </span>
-              <span className="inline-flex items-center gap-1">
-                <span className="inline-block h-2.5 w-2.5 bg-[#EF4444]" />
+              <span className="inline-flex items-center gap-1.5">
+                <span className="inline-block h-2.5 w-2.5 bg-[#C9413F]" />
                 없음
               </span>
             </div>
@@ -533,9 +605,9 @@ export function EquationSignalGame({
 
           <div className="max-h-[260px] space-y-2 overflow-y-auto pr-0.5 sm:max-h-[300px]">
             {viewedGuesses.length === 0 ? (
-              <div className="border border-dashed border-[#283044] bg-[#0B0D14]/60 py-7 text-center text-xs text-[#6B7280]">
+              <div className="border border-dashed border-[#283044] bg-[#0B0D14]/65 py-7 text-center font-sans text-xs text-[#6B7280]">
                 아직 제출된 추리 수식이 없습니다. 아래 키패드로 첫 9칸 수식을
-                입력해 보세요.
+                입력하세요.
               </div>
             ) : (
               viewedGuesses.map((entry, idx) => (
@@ -551,11 +623,14 @@ export function EquationSignalGame({
           </div>
         </div>
 
-        {/* Active Turn Input Row */}
+        {/* 현재 차례 수식 입력 줄 */}
         <div className="mt-4 border-t border-[#283044] pt-4">
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="font-bold" style={{ color: turnAccent }}>
-              현재 차례: {turnSymbol} {players[turnPlayer].name} 추리 입력
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 font-sans text-xs">
+            <span
+              className="font-kr-display font-bold"
+              style={{ color: turnAccent }}
+            >
+              현재 차례 · {turnSymbol} {players[turnPlayer].name} 추리 입력
             </span>
             {!isViewingOwnBoard && (
               <button
@@ -564,7 +639,7 @@ export function EquationSignalGame({
                   sound.click();
                   setViewingBoard(turnPlayer);
                 }}
-                className="text-xs font-semibold text-[#D4A84B] underline underline-offset-2"
+                className="font-semibold text-[#EAC46D] underline underline-offset-2"
               >
                 내 추리 보드로 돌아가기
               </button>
@@ -582,10 +657,10 @@ export function EquationSignalGame({
           {displayedError && (
             <div
               role="alert"
-              className="mt-2.5 flex items-center gap-2 border border-[#C0392B] bg-[#C0392B]/15 px-3 py-2 text-xs font-semibold text-[#FCA5A5]"
+              className="mt-2.5 flex items-center gap-2 border border-[#D13838] bg-[#D13838]/15 px-3 py-2 font-sans text-xs font-semibold text-[#FCA5A5]"
             >
               <AlertCircle
-                className="h-4 w-4 shrink-0 text-[#EF4444]"
+                className="h-4 w-4 shrink-0 text-[#D13838]"
                 aria-hidden="true"
               />
               <span>{displayedError}</span>
@@ -594,7 +669,7 @@ export function EquationSignalGame({
         </div>
       </div>
 
-      {/* Bottom 16-Key Virtual Keypad with Auto Clue Coloring & HoldToConfirm */}
+      {/* 하단 16키 가상 키패드 */}
       <VirtualKeypad
         keyStates={activeKeyStates}
         accentHex={turnAccent}

@@ -14,24 +14,33 @@ interface EquationRowProps {
 
 const SIGNAL_STYLES: Record<
   SignalColor,
-  { bg: string; border: string; text: string; label: string }
+  {
+    bg: string;
+    gradient: string;
+    border: string;
+    text: string;
+    label: string;
+  }
 > = {
   green: {
-    bg: '#22C55E',
-    border: '#22C55E',
-    text: '#052E16',
+    bg: '#2FA36B',
+    gradient: 'linear-gradient(180deg, #39B67A 0%, #2FA36B 55%, #238354 100%)',
+    border: '#49C98B',
+    text: '#061E13',
     label: '초록(위치·문자 일치)',
   },
   yellow: {
-    bg: '#EAB308',
-    border: '#EAB308',
+    bg: '#E0B43A',
+    gradient: 'linear-gradient(180deg, #ECC34D 0%, #E0B43A 55%, #C39825 100%)',
+    border: '#F2CE63',
     text: '#0B0D14',
     label: '노랑(문자 포함·위치 불일치)',
   },
   red: {
-    bg: '#EF4444',
-    border: '#EF4444',
-    text: '#FFFFFF',
+    bg: '#C9413F',
+    gradient: 'linear-gradient(180deg, #D6514F 0%, #C9413F 55%, #A5302E 100%)',
+    border: '#E16563',
+    text: '#F6EEDC',
     label: '빨강(미포함)',
   },
 };
@@ -46,13 +55,13 @@ export function EquationRow({
   compact = false,
 }: EquationRowProps) {
   const cellHeight = compact
-    ? 'h-9 sm:h-11 text-base sm:text-lg'
-    : 'h-12 sm:h-14 text-lg sm:text-2xl';
+    ? 'h-10 sm:h-11 text-lg sm:text-xl'
+    : 'h-12 sm:h-14 text-xl sm:text-2xl';
 
   return (
     <div className="flex items-center gap-2">
       {turnLabel && (
-        <span className="w-6 shrink-0 text-right font-mono text-[11px] font-semibold tabular-nums text-[#6B7280]">
+        <span className="w-6 shrink-0 text-right font-display text-xs font-bold tabular-nums text-[#8B93A7]">
           {turnLabel}
         </span>
       )}
@@ -71,6 +80,7 @@ export function EquationRow({
 
           if (sig) {
             const st = SIGNAL_STYLES[sig];
+            const opCls = /[0-9]/.test(ch) ? 'font-display' : 'font-sans text-[1.15em]';
             return (
               <motion.div
                 key={idx}
@@ -82,11 +92,14 @@ export function EquationRow({
                   ease: [0.22, 1, 0.36, 1],
                 }}
                 aria-label={`${idx + 1}번 칸 ${ch} ${st.label}`}
-                className={`flex items-center justify-center border font-mono font-bold tabular-nums ${cellHeight}`}
+                className={`flex items-center justify-center border ${opCls} font-bold tabular-nums leading-none ${cellHeight}`}
                 style={{
                   backgroundColor: st.bg,
+                  backgroundImage: st.gradient,
                   borderColor: st.border,
                   color: st.text,
+                  boxShadow:
+                    'inset 0 1px 0 rgba(255, 248, 225, 0.32), 0 4px 12px -4px rgba(0, 0, 0, 0.65)',
                   transformStyle: 'preserve-3d',
                 }}
               >
@@ -98,20 +111,28 @@ export function EquationRow({
           return (
             <div
               key={idx}
-              className={`flex items-center justify-center border font-mono font-bold tabular-nums transition-colors ${cellHeight} ${
+              className={`flex items-center justify-center border ${ch && !/[0-9]/.test(ch) ? 'font-sans' : 'font-display'} font-bold tabular-nums leading-none transition-colors ${cellHeight} ${
                 ch
-                  ? 'bg-[#1D2232] text-[#F3F4F6]'
+                  ? 'bg-[#171C2B] text-[#F6EEDC]'
                   : 'bg-[#0B0D14] text-[#4A5268]'
               }`}
               style={{
+                backgroundImage: ch
+                  ? 'linear-gradient(180deg, #1E2436 0%, #121622 100%)'
+                  : undefined,
                 borderColor: hasError
-                  ? '#EF4444'
+                  ? '#D13838'
                   : isCursor
                     ? accentHex
                     : ch
-                      ? '#3A4152'
+                      ? '#3A4359'
                       : '#283044',
-                borderWidth: isCursor || hasError ? '2px' : '1px',
+                borderWidth: isCursor || hasError ? '1.5px' : '1px',
+                boxShadow: isCursor
+                  ? `inset 0 1px 0 rgba(255, 240, 200, 0.24), 0 0 14px -4px ${accentHex}`
+                  : ch
+                    ? 'inset 0 1px 0 rgba(255, 240, 200, 0.14)'
+                    : 'inset 0 1px 0 rgba(255, 240, 200, 0.06)',
               }}
             >
               {ch || (isCursor ? '_' : '')}

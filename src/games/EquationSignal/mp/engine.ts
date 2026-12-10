@@ -66,14 +66,14 @@ export const equationEngine: MultiplayerGameEngine<EQState, EQAction> = {
     const n = guesses[actor].length;
     if (actor === 'p1') {
       if (isSolved) {
-        if (s.lastChance) return { state: { ...base, awaitingLastChance: true, turn: 'p2' }, log: 'P1 정답! P2 마지막 기회' };
+        if (s.lastChance) return { state: { ...base, awaitingLastChance: true, turn: 'p2' }, log: '● 정답 해독 · ◆ 마지막 기회' };
         return { state: { ...base, phase: 'finished', winner: 'p1', endReason: `${n}번째 추리에서 정답` } };
       }
       return { state: { ...base, turn: 'p2' } };
     }
     if (s.awaitingLastChance) {
       if (isSolved) return { state: { ...base, phase: 'draw', endReason: '두 사람 모두 같은 턴에 정답 — 무승부' } };
-      return { state: { ...base, phase: 'finished', winner: 'p1', endReason: `${guesses.p1.length}번째 추리에서 정답 (P2 마지막 기회 실패)` } };
+      return { state: { ...base, phase: 'finished', winner: 'p1', endReason: `${guesses.p1.length}번째 추리에서 정답 (◆ 마지막 기회 실패)` } };
     }
     if (isSolved) return { state: { ...base, phase: 'finished', winner: 'p2', endReason: `${n}번째 추리에서 정답` } };
     return { state: { ...base, turn: 'p1' } };

@@ -95,7 +95,7 @@ export function PieceToken({
             rx="1.5"
             stroke={strokeColor}
             strokeWidth="2.1"
-            strokeOpacity="0.95"
+            strokeOpacity="0.92"
           />
           <path
             d="M12 7.5V16.5M7.5 12H16.5"

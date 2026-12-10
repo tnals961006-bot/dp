@@ -34,6 +34,8 @@ import { MovementDiagram } from './AnimalCardView';
 import { MatchOptionsScreen, QueueSetupScreen } from './QueueSetupPhase';
 import { JanggiBoard } from './JanggiBoard';
 
+const BASE_URL = import.meta.env.BASE_URL;
+
 interface RoundOutcome {
   winnerId: PlayerId;
   winReason: RoundWinReason;
@@ -60,8 +62,9 @@ function PlayerCycleStrip({
   targetWins,
 }: PlayerCycleStripProps) {
   const isP1 = player.id === 'player1';
-  const accent = isP1 ? '#D4A84B' : '#93B5D6';
-  const symbol = isP1 ? 'P1 ●' : 'P2 ◆';
+  const accent = isP1 ? '#EAC46D' : '#93B5D6';
+  const symbol = isP1 ? '●' : '◆';
+  const pieceFile = isP1 ? 'piece-gold-3d.webp' : 'piece-blue-3d.webp';
 
   return (
     <BorderBeamCard
@@ -69,21 +72,34 @@ function PlayerCycleStrip({
       variant={isP1 ? 'gold' : 'steel'}
       innerClassName="flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2.5"
     >
-      {/* Left: Player Name + Series Wins + Hidden Queue Count */}
-      <div data-player-strip={player.id} className="flex items-center gap-3">
+      {/* 좌측: 참가자 이름 + 승수 + 남은 비공개 카드 스택 */}
+      <div data-player-strip={player.id} className="flex items-center gap-2.5">
+        <img
+          src={`${BASE_URL}${pieceFile}`}
+          alt=""
+          aria-hidden="true"
+          className="h-6 w-6 shrink-0 object-contain"
+          onError={(e) => {
+            e.currentTarget.style.display = 'none';
+          }}
+        />
         <div>
           <div className="flex items-center gap-2">
-            <span className="text-sm font-bold sm:text-base" style={{ color: accent }}>
+            <span
+              className="font-kr-display text-sm font-bold sm:text-base"
+              style={{ color: accent }}
+            >
               {symbol} {player.name}
             </span>
             {targetWins > 1 && (
-              <span className="font-mono text-xs font-semibold tabular-nums text-[#B4BCCF]">
-                <CountUpNumber value={wins} /> / {targetWins}승
+              <span className="font-sans text-xs font-semibold tabular-nums text-[#CBD2E1]">
+                <CountUpNumber value={wins} className="font-display" /> /{' '}
+                <span className="font-display">{targetWins}</span>승
               </span>
             )}
             {isActiveTurn && (
               <span
-                className="text-[11px] font-bold"
+                className="font-sans text-[11px] font-bold"
                 style={{ color: accent }}
               >
                 · 차례
@@ -91,45 +107,61 @@ function PlayerCycleStrip({
             )}
           </div>
 
-          <div className="mt-1 flex items-center gap-2 text-[11px] text-[#8B93A7]">
-            <span className="inline-flex items-center gap-1 font-mono tabular-nums">
+          <div className="mt-1 flex items-center gap-2 font-sans text-[11px] text-[#9CA3AF]">
+            <span className="inline-flex items-center gap-1 tabular-nums">
               <Layers className="h-3 w-3 shrink-0" aria-hidden="true" />
-              남은 뒷면 <CountUpNumber value={remainingHiddenCount} suffix="장" />
+              남은 뒷면{' '}
+              <CountUpNumber
+                value={remainingHiddenCount}
+                suffix="장"
+                className="font-display text-[#F6EEDC]"
+              />
             </span>
-            <span className="flex items-center gap-0.5" aria-hidden="true">
-              {Array.from({ length: 5 }).map((_, i) => (
-                <span
-                  key={i}
-                  className="inline-block h-3 w-2 border"
-                  style={{
-                    borderColor:
-                      i < remainingHiddenCount ? accent : '#283044',
-                    backgroundColor:
-                      i < remainingHiddenCount
-                        ? isP1
-                          ? 'rgba(212, 168, 75, 0.35)'
-                          : 'rgba(107, 140, 174, 0.35)'
-                        : 'transparent',
-                  }}
-                />
-              ))}
+            <span className="flex items-center gap-1" aria-hidden="true">
+              {Array.from({ length: 5 }).map((_, i) => {
+                const filled = i < remainingHiddenCount;
+                return (
+                  <span
+                    key={i}
+                    className="inline-flex h-4 w-2.5 items-center justify-center border"
+                    style={{
+                      borderColor: filled ? accent : '#283044',
+                      backgroundImage: filled
+                        ? 'linear-gradient(180deg, #1E2436 0%, #0E111A 100%)'
+                        : undefined,
+                      boxShadow: filled
+                        ? 'inset 0 1px 0 rgba(255, 240, 200, 0.25)'
+                        : undefined,
+                    }}
+                  >
+                    {filled && (
+                      <span
+                        className="h-1 w-1 rotate-45"
+                        style={{ backgroundColor: accent }}
+                      />
+                    )}
+                  </span>
+                );
+              })}
             </span>
           </div>
         </div>
       </div>
 
-      {/* Right: Used Cards in Current Cycle + Current Revealed Card */}
+      {/* 우측: 이번 사이클 사용 카드 + 현재 공개 카드 */}
       <div className="flex flex-wrap items-center gap-2.5">
         <div className="text-right">
-          <p className="text-[10px] text-[#6B7280]">이번 사이클 사용 카드</p>
+          <p className="font-sans text-[10px] text-[#7B8499]">
+            이번 사이클 사용 카드
+          </p>
           <div className="mt-0.5 flex flex-wrap justify-end gap-1">
             {usedCards.length === 0 ? (
-              <span className="text-[11px] text-[#6B7280]">없음</span>
+              <span className="font-sans text-[11px] text-[#6B7280]">없음</span>
             ) : (
               usedCards.map((cid, idx) => (
                 <span
                   key={`${cid}-${idx}`}
-                  className="border border-[#283044] bg-[#0B0D14] px-1.5 py-0.5 text-[10px] font-semibold text-[#B4BCCF]"
+                  className="font-kr-display border border-[#283044] bg-[#0B0D14] px-1.5 py-0.5 text-[10px] font-bold text-[#CBD2E1]"
                 >
                   {ANIMAL_CARDS[cid].name}
                 </span>
@@ -138,12 +170,15 @@ function PlayerCycleStrip({
           </div>
         </div>
 
-        {/* Active Revealed Card Mini Box */}
+        {/* 현재 공개 카드 미니 쇼케이스 */}
         {isActiveTurn && activeCard ? (
           <div
             data-active-card={activeCard}
             className="flex items-center gap-2 border bg-[#0B0D14] px-2.5 py-1.5"
-            style={{ borderColor: accent }}
+            style={{
+              borderColor: accent,
+              boxShadow: 'inset 0 1px 0 rgba(255, 240, 200, 0.2)',
+            }}
           >
             <MovementDiagram
               cardId={activeCard}
@@ -151,16 +186,16 @@ function PlayerCycleStrip({
               size="xs"
             />
             <div className="leading-tight">
-              <p className="text-[10px] font-semibold text-[#8B93A7]">
+              <p className="font-sans text-[10px] font-semibold text-[#9CA3AF]">
                 공개 카드
               </p>
-              <p className="text-xs font-bold text-[#F3F4F6]">
+              <p className="font-kr-display text-xs font-bold text-[#F6EEDC]">
                 {ANIMAL_CARDS[activeCard].name}
               </p>
             </div>
           </div>
         ) : (
-          <div className="border border-dashed border-[#283044] bg-[#0B0D14]/60 px-2.5 py-2 text-[11px] text-[#6B7280]">
+          <div className="border border-dashed border-[#283044] bg-[#0B0D14]/60 px-2.5 py-2 font-sans text-[11px] text-[#6B7280]">
             공개 대기
           </div>
         )}
@@ -303,7 +338,6 @@ export function CardJanggiGame({
     ) => {
       const nextQueue = latestQueues[nextPlayer];
       if (nextQueue.length === 0) {
-        // Queue exhausted -> PrivacyCurtain + 5-card secret refill
         setTurnPlayer(nextPlayer);
         setActiveCard(null);
         setSelectedPieceId(null);
@@ -350,7 +384,6 @@ export function CardJanggiGame({
     (r: number, c: number) => {
       if (phase !== 'playing' || !activeCard) return;
 
-      // If destination of currently selected piece is clicked -> execute move
       if (
         selectedPiece &&
         validMoves.some((m) => m.r === r && m.c === c)
@@ -403,7 +436,6 @@ export function CardJanggiGame({
         return;
       }
 
-      // Otherwise check if user tapped one of their movable pieces to select / switch
       const clickedPiece = getPieceAt(pieces, r, c);
       if (
         clickedPiece &&
@@ -469,11 +501,16 @@ export function CardJanggiGame({
           ? `${roundWins.player1}승 vs ${roundWins.player2}승`
           : '단판 승부',
       reason:
-        mode === 'bo3'
-          ? `${roundNumber}라운드 ${reasonText}`
-          : reasonText,
+        mode === 'bo3' ? `${roundNumber}라운드 ${reasonText}` : reasonText,
     });
-  }, [mode, onGameEnd, roundNumber, roundOutcome, roundWins.player1, roundWins.player2]);
+  }, [
+    mode,
+    onGameEnd,
+    roundNumber,
+    roundOutcome,
+    roundWins.player1,
+    roundWins.player2,
+  ]);
 
   if (phase === 'options') {
     return (
@@ -529,19 +566,18 @@ export function CardJanggiGame({
     );
   }
 
-  // PLAYING / ROUND-OVER / FINISHED BOARD VIEW
-  const turnAccent = turnPlayer === 'player1' ? '#D4A84B' : '#93B5D6';
-  const turnSymbol = turnPlayer === 'player1' ? 'P1 ●' : 'P2 ◆';
+  // 대국 진행 / 라운드 종료 화면
+  const turnAccent = turnPlayer === 'player1' ? '#EAC46D' : '#93B5D6';
+  const turnSymbol = turnPlayer === 'player1' ? '●' : '◆';
   const hasNoLegalMoves =
     phase === 'playing' && activeCard !== null && movablePieceIds.length === 0;
   const isMatchClinched =
     roundOutcome !== null && roundWins[roundOutcome.winnerId] >= targetWins;
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-3">
-      {/* Main Split: Board + Top/Bottom Player Strips on Left, Active Card & Round Verdict Panel on Right */}
+    <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-3 pb-24 sm:pb-4">
       <div className="flex flex-1 flex-col items-center gap-4 lg:flex-row lg:items-start lg:justify-center lg:gap-6">
-        {/* Board Column with P2 Top Strip & P1 Bottom Strip */}
+        {/* 좌측: 참가자 2 상단 스트립 + 6x5 장기판 + 참가자 1 하단 스트립 */}
         <div className="flex w-full max-w-[440px] flex-col gap-2.5">
           <PlayerCycleStrip
             player={players.player2}
@@ -576,45 +612,78 @@ export function CardJanggiGame({
           />
         </div>
 
-        {/* Right Side Tactical Panel: Active Revealed Card Detail / No-Move Pass / Round Over Verdict */}
-        <aside className="flex w-full max-w-[440px] flex-col gap-3 lg:w-[320px] lg:shrink-0">
-          {/* Round Score & Turn Header */}
-          <div className="border border-[#283044] bg-[#141824] p-4">
-            <div className="flex items-center justify-between text-xs text-[#8B93A7]">
-              <span className="font-mono font-semibold text-[#D4A84B]">
+        {/* 우측: 라운드 전적 + 공개 카드 쇼케이스 + 결과 판정 패널 */}
+        <aside className="flex w-full max-w-[440px] flex-col gap-3 lg:w-[324px] lg:shrink-0">
+          {/* 라운드 및 스코어 헤더 */}
+          <div
+            className="border border-[#2C344A] bg-[#10131D] p-4"
+            style={{ boxShadow: 'inset 0 1px 0 rgba(255, 240, 200, 0.16)' }}
+          >
+            <div className="flex items-center justify-between font-sans text-xs text-[#9CA3AF]">
+              <span className="font-semibold text-[#EAC46D]">
                 {mode === 'bo3'
-                  ? `ROUND ${roundNumber} · 3판 2선승`
+                  ? `${roundNumber}라운드 · 3판 2선승`
                   : '단판 승부'}
               </span>
-              <span className="font-mono tabular-nums">
-                선공: {firstPlayerOfRound === 'player1' ? 'P1 ●' : 'P2 ◆'}{' '}
-                {players[firstPlayerOfRound].name}
+              <span className="tabular-nums">
+                선공{' '}
+                <strong
+                  className="font-kr-display font-bold"
+                  style={{
+                    color:
+                      firstPlayerOfRound === 'player1' ? '#EAC46D' : '#93B5D6',
+                  }}
+                >
+                  {firstPlayerOfRound === 'player1' ? '●' : '◆'}{' '}
+                  {players[firstPlayerOfRound].name}
+                </strong>
               </span>
             </div>
 
             {mode === 'bo3' && (
-              <div className="mt-2.5 grid grid-cols-2 gap-2 text-center font-mono text-xs tabular-nums">
-                <div className="border border-[#D4A84B]/35 bg-[#0B0D14] py-2">
-                  <span className="text-[#D4A84B]">
-                    P1 ● {players.player1.name}
+              <div className="mt-2.5 grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-center font-sans text-xs tabular-nums">
+                <div
+                  className="border border-[#D4A84B]/45 bg-[#0B0D14] py-2"
+                  style={{
+                    boxShadow: 'inset 0 1px 0 rgba(255, 240, 200, 0.14)',
+                  }}
+                >
+                  <span className="font-kr-display font-bold text-[#EAC46D]">
+                    ● {players.player1.name}
                   </span>{' '}
-                  <strong className="text-lg text-[#F3F4F6]">
-                    <CountUpNumber value={roundWins.player1} suffix="승" />
+                  <strong className="font-display text-lg text-[#F6EEDC]">
+                    <CountUpNumber
+                      value={roundWins.player1}
+                      suffix="승"
+                      className="font-display"
+                    />
                   </strong>
                 </div>
-                <div className="border border-[#6B8CAE]/40 bg-[#0B0D14] py-2">
-                  <span className="text-[#93B5D6]">
-                    P2 ◆ {players.player2.name}
+                <span className="font-display text-[11px] font-bold text-[#D13838]">
+                  VS
+                </span>
+                <div
+                  className="border border-[#5DA2E8]/45 bg-[#0B0D14] py-2"
+                  style={{
+                    boxShadow: 'inset 0 1px 0 rgba(201, 226, 250, 0.14)',
+                  }}
+                >
+                  <span className="font-kr-display font-bold text-[#93B5D6]">
+                    ◆ {players.player2.name}
                   </span>{' '}
-                  <strong className="text-lg text-[#F3F4F6]">
-                    <CountUpNumber value={roundWins.player2} suffix="승" />
+                  <strong className="font-display text-lg text-[#F6EEDC]">
+                    <CountUpNumber
+                      value={roundWins.player2}
+                      suffix="승"
+                      className="font-display"
+                    />
                   </strong>
                 </div>
               </div>
             )}
           </div>
 
-          {/* Active Card Spotlight OR Round-Over Verdict */}
+          {/* 공개 카드 스포트라이트 또는 라운드 결과 패널 */}
           {phase === 'round-over' && roundOutcome ? (
             <BorderBeamCard
               active
@@ -627,8 +696,9 @@ export function CardJanggiGame({
                   style={{
                     borderColor:
                       roundOutcome.winnerId === 'player1'
-                        ? '#D4A84B'
+                        ? '#EAC46D'
                         : '#93B5D6',
+                    boxShadow: 'inset 0 1px 0 rgba(255, 240, 200, 0.2)',
                   }}
                 >
                   <Crown
@@ -636,39 +706,43 @@ export function CardJanggiGame({
                     style={{
                       color:
                         roundOutcome.winnerId === 'player1'
-                          ? '#D4A84B'
+                          ? '#EAC46D'
                           : '#93B5D6',
                     }}
                     aria-hidden="true"
                   />
                 </div>
 
-                <p className="mt-3 font-display text-xs tracking-[0.22em] text-[#8B93A7]">
+                <p className="mt-3 font-sans text-xs font-semibold tracking-wider text-[#EAC46D]">
                   {isMatchClinched
-                    ? 'MATCH VICTORY'
-                    : `ROUND ${roundNumber} CLEAR`}
+                    ? '최종 승리 확정'
+                    : `${roundNumber}라운드 종료`}
                 </p>
 
-                <h3 className="mt-1.5 text-2xl font-bold text-[#F3F4F6]">
+                <h3 className="font-kr-display mt-1.5 text-2xl font-bold text-[#F6EEDC]">
                   <span
                     style={{
                       color:
                         roundOutcome.winnerId === 'player1'
-                          ? '#D4A84B'
+                          ? '#EAC46D'
                           : '#93B5D6',
                     }}
                   >
-                    {roundOutcome.winnerId === 'player1' ? 'P1 ● ' : 'P2 ◆ '}
+                    {roundOutcome.winnerId === 'player1' ? '● ' : '◆ '}
                     {players[roundOutcome.winnerId].name}
                   </span>{' '}
-                  라운드 승리!
+                  라운드 승리
                 </h3>
 
-                <p className="mt-1.5 text-xs leading-relaxed text-[#B4BCCF]">
-                  [{ANIMAL_CARDS[roundOutcome.winningCard].name}] 카드로{' '}
+                <p className="mt-1.5 font-sans text-xs leading-relaxed text-[#CBD2E1]">
+                  [
+                  <span className="font-kr-display font-bold">
+                    {ANIMAL_CARDS[roundOutcome.winningCard].name}
+                  </span>
+                  ] 카드로{' '}
                   {roundOutcome.winReason === 'capture-king'
-                    ? '상대의 큰 말(王)을 포획했습니다!'
-                    : '상대 큰 말의 본진(王)에 입성했습니다!'}
+                    ? '상대의 큰 말(王)을 포획했습니다.'
+                    : '상대 큰 말의 본진(王)에 입성했습니다.'}
                 </p>
 
                 <div className="mt-5">
@@ -676,20 +750,39 @@ export function CardJanggiGame({
                     <button
                       type="button"
                       onClick={handleConfirmMatchEnd}
-                      className="inline-flex min-h-[56px] w-full items-center justify-center gap-2 bg-[#D4A84B] px-5 py-3 text-sm font-bold text-[#0B0D14] transition-colors hover:bg-[#E5C158] whitespace-nowrap"
+                      className="inline-flex min-h-[56px] w-full items-center justify-center gap-2 bg-gradient-to-b from-[#EAC46D] to-[#C89B3C] px-5 py-3 font-sans text-sm font-bold text-[#0B0D14] transition-all hover:brightness-105 whitespace-nowrap"
+                      style={{
+                        boxShadow:
+                          'inset 0 1px 0 rgba(255, 248, 225, 0.5)',
+                      }}
                     >
                       <span>최종 결과 보기</span>
-                      <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <ArrowRight
+                        className="h-4 w-4 shrink-0"
+                        aria-hidden="true"
+                      />
                     </button>
                   ) : (
-                    <button
-                      type="button"
-                      onClick={() => startRound(roundNumber + 1)}
-                      className="inline-flex min-h-[56px] w-full items-center justify-center gap-2 bg-[#D4A84B] px-5 py-3 text-sm font-bold text-[#0B0D14] transition-colors hover:bg-[#E5C158] whitespace-nowrap"
-                    >
-                      <span>다음 라운드 시작 ({roundNumber + 1}R)</span>
-                      <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    </button>
+                    <div>
+                      <p className="mb-2 font-sans text-[11px] text-[#9CA3AF]">
+                        {roundNumber + 1}라운드 준비 완료
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => startRound(roundNumber + 1)}
+                        className="inline-flex min-h-[56px] w-full items-center justify-center gap-2 bg-gradient-to-b from-[#EAC46D] to-[#C89B3C] px-5 py-3 font-sans text-sm font-bold text-[#0B0D14] transition-all hover:brightness-105 whitespace-nowrap"
+                        style={{
+                          boxShadow:
+                            'inset 0 1px 0 rgba(255, 248, 225, 0.5)',
+                        }}
+                      >
+                        <span>다음 라운드 시작</span>
+                        <ArrowRight
+                          className="h-4 w-4 shrink-0"
+                          aria-hidden="true"
+                        />
+                      </button>
+                    </div>
                   )}
                 </div>
               </div>
@@ -702,25 +795,33 @@ export function CardJanggiGame({
                   variant={turnPlayer === 'player1' ? 'gold' : 'steel'}
                   innerClassName="p-4"
                 >
-                  <p className="text-xs font-semibold text-[#8B93A7]">
+                  <p className="font-sans text-xs font-semibold text-[#9CA3AF]">
                     현재 차례 · 공개된 행마 카드
                   </p>
                   <p
-                    className="mt-0.5 text-lg font-bold"
+                    className="font-kr-display mt-0.5 text-lg font-bold"
                     style={{ color: turnAccent }}
                   >
                     {turnSymbol} {players[turnPlayer].name}
                   </p>
 
-                  {/* 3D Flip Reveal for Newly Drawn Active Card */}
+                  {/* 새로 공개된 행마 카드 입체 플립 */}
                   <div style={{ perspective: '1000px' }} className="mt-3">
                     <motion.div
                       key={`${turnPlayer}-${activeCard}-${usedCards[turnPlayer].length}`}
                       initial={{ rotateY: 90, opacity: 0 }}
                       animate={{ rotateY: 0, opacity: 1 }}
-                      transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
-                      style={{ transformStyle: 'preserve-3d' }}
-                      className="flex items-center gap-3.5 border border-[#283044] bg-[#0B0D14] p-3"
+                      transition={{
+                        duration: 0.42,
+                        ease: [0.22, 1, 0.36, 1],
+                      }}
+                      style={{
+                        transformStyle: 'preserve-3d',
+                        borderColor: turnAccent,
+                        boxShadow:
+                          'inset 0 1px 0 rgba(255, 240, 200, 0.22)',
+                      }}
+                      className="flex items-center gap-3.5 border bg-[#0B0D14] p-3"
                     >
                       <MovementDiagram
                         cardId={activeCard}
@@ -728,14 +829,17 @@ export function CardJanggiGame({
                         size="md"
                       />
                       <div className="min-w-0">
-                        <p className="text-xl font-bold text-[#F3F4F6]">
+                        <p className="font-kr-display text-xl font-bold text-[#F6EEDC]">
                           {ANIMAL_CARDS[activeCard].name}
                         </p>
-                        <p className="mt-0.5 text-xs leading-relaxed text-[#B4BCCF]">
+                        <p className="mt-0.5 font-sans text-xs leading-relaxed text-[#CBD2E1]">
                           {ANIMAL_CARDS[activeCard].summary}
                         </p>
                         {ANIMAL_CARDS[activeCard].canJump && (
-                          <p className="mt-1 text-[11px] font-semibold text-[#2ECC71]">
+                          <p
+                            className="mt-1 font-sans text-[11px] font-semibold"
+                            style={{ color: turnAccent }}
+                          >
                             중간 말 점프 가능
                           </p>
                         )}
@@ -747,37 +851,44 @@ export function CardJanggiGame({
                     <div className="mt-3 space-y-2.5">
                       <div
                         role="alert"
-                        className="flex items-center gap-2 border border-[#C0392B] bg-[#C0392B]/15 px-3 py-2 text-xs font-semibold text-[#FCA5A5]"
+                        className="flex items-center gap-2 border border-[#D13838] bg-[#D13838]/15 px-3 py-2 font-sans text-xs font-semibold text-[#FCA5A5]"
                       >
-                        <AlertCircle className="h-4 w-4 shrink-0 text-[#EF4444]" />
-                        <span>이동할 수 있는 말이 없습니다</span>
+                        <AlertCircle className="h-4 w-4 shrink-0 text-[#D13838]" />
+                        <span>움직일 수 있는 말이 없습니다</span>
                       </div>
                       <button
                         type="button"
                         onClick={handlePassNoMoves}
-                        className="inline-flex min-h-[56px] w-full items-center justify-center gap-2 bg-[#C0392B] px-4 py-2 text-sm font-bold text-[#F3F4F6] transition-colors hover:bg-[#D44637] whitespace-nowrap"
+                        className="inline-flex min-h-[56px] w-full items-center justify-center gap-2 bg-[#D13838] px-4 py-2 font-sans text-sm font-bold text-[#F6EEDC] transition-all hover:brightness-110 whitespace-nowrap"
+                        style={{
+                          boxShadow:
+                            'inset 0 1px 0 rgba(255, 255, 255, 0.25)',
+                        }}
                       >
-                        <SkipForward className="h-4 w-4 shrink-0" aria-hidden="true" />
-                        <span>카드 소모 후 턴 넘기기</span>
+                        <SkipForward
+                          className="h-4 w-4 shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>패스 (카드만 소모)</span>
                       </button>
                     </div>
                   ) : (
-                    <p className="mt-3 text-xs leading-relaxed text-[#8B93A7]">
+                    <p className="mt-3 font-sans text-xs leading-relaxed text-[#9CA3AF]">
                       {selectedPiece
-                        ? '보드에 강조된 칸을 눌러 이동하거나, 다른 강조된 말을 눌러 변경하세요.'
-                        : '강조된 내 말 중 1개를 클릭해 이동할 위치를 선택하세요.'}
+                        ? '장기판에 강조된 칸을 눌러 이동하거나, 다른 강조된 말을 눌러 변경하세요.'
+                        : '강조된 내 말 중 1개를 눌러 이동할 위치를 선택하세요.'}
                     </p>
                   )}
                 </BorderBeamCard>
 
-                {/* Private Hidden Card Queue Peek (Blurred unless held) */}
+                {/* 내 남은 비밀 카드 순서 훔쳐보기 방지 박스 */}
                 <HoldToPeekBox
                   label={`${turnSymbol} 내 남은 비밀 카드 순서`}
-                  hint="꾹 눌러서 확인"
+                  hint="길게 눌러 확인 · 손을 떼면 즉시 가려집니다"
                   accentColor={turnAccent}
                 >
                   {queues[turnPlayer].length === 0 ? (
-                    <p className="py-2 text-center text-xs text-[#8B93A7]">
+                    <p className="py-2 text-center font-sans text-xs text-[#9CA3AF]">
                       남은 예약 카드 없음 · 다음 내 차례에 5장 새로 배치
                     </p>
                   ) : (
@@ -785,15 +896,19 @@ export function CardJanggiGame({
                       {queues[turnPlayer].map((cid, idx) => (
                         <div
                           key={`${cid}-${idx}`}
-                          className="flex items-center gap-1.5 border border-[#283044] bg-[#141824] px-2 py-1 text-xs"
+                          className="flex items-center gap-1.5 border border-[#2C344A] bg-[#10131D] px-2.5 py-1 text-xs"
+                          style={{
+                            boxShadow:
+                              'inset 0 1px 0 rgba(255, 240, 200, 0.12)',
+                          }}
                         >
                           <span
-                            className="font-mono text-[10px] font-bold tabular-nums"
+                            className="font-display text-xs font-bold tabular-nums"
                             style={{ color: turnAccent }}
                           >
                             {idx + 1}
                           </span>
-                          <span className="font-semibold text-[#F3F4F6]">
+                          <span className="font-kr-display font-bold text-[#F6EEDC]">
                             {ANIMAL_CARDS[cid].name}
                           </span>
                         </div>
@@ -805,17 +920,20 @@ export function CardJanggiGame({
             )
           )}
 
-          {/* Win Condition Quick Guide */}
-          <div className="border border-[#283044] bg-[#141824] px-4 py-3 text-xs leading-relaxed text-[#8B93A7]">
-            <p className="font-semibold text-[#F3F4F6]">라운드 승리 조건</p>
+          {/* 라운드 승리 조건 안내 */}
+          <div
+            className="border border-[#283044] bg-[#0E111A] px-4 py-3 font-sans text-xs leading-relaxed text-[#9CA3AF]"
+            style={{ boxShadow: 'inset 0 1px 0 rgba(255, 240, 200, 0.1)' }}
+          >
+            <p className="font-semibold text-[#F6EEDC]">라운드 승리 조건</p>
             <p className="mt-1">
-              1) 상대의 <strong className="text-[#F3F4F6]">큰 말(王)</strong>을
+              1) 상대의 <strong className="text-[#F6EEDC]">큰 말(王)</strong>을
               포획하거나,
               <br />
-              2) 내 <strong className="text-[#F3F4F6]">큰 말(王)</strong>이 상대
-              본진(<span className="text-[#D4A84B]">P1 ●→1행3열</span> ·{' '}
-              <span className="text-[#93B5D6]">P2 ◆→6행3열</span>)에 도달하면 즉시
-              승리합니다.
+              2) 내 <strong className="text-[#F6EEDC]">큰 말(王)</strong>이 상대
+              본진(<span className="font-semibold text-[#EAC46D]">● → 1행 3열</span>{' '}
+              · <span className="font-semibold text-[#93B5D6]">◆ → 6행 3열</span>
+              )에 도달하면 즉시 승리합니다.
             </p>
           </div>
         </aside>

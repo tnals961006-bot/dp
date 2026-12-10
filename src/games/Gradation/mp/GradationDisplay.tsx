@@ -42,6 +42,7 @@ const ROLES: PlayerRole[] = ['p1', 'p2'];
 function ActionButton({ children, onClick }: { children: React.ReactNode; onClick: () => void }) {
   return (
     <button
+      data-tv-advance=""
       type="button"
       onClick={onClick}
       className="inline-flex min-h-[54px] items-center justify-center bg-gradient-to-b from-[#EAC46D] to-[#C89B3C] px-8 text-base font-bold text-[#0B0D14] shadow-[0_8px_24px_-6px_rgba(212,168,75,0.5)] transition-all hover:brightness-105"

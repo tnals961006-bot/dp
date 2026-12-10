@@ -25,6 +25,8 @@ import { isMultiplayerReady } from '../../multiplayer/engines';
 import { GameEmblem } from '../common/GameEmblem';
 import { EnginePhone } from '../../multiplayer/views';
 import { CountdownOverlay, useCountdownOnStart } from './arena/Countdown';
+import { showingLastMove, type SeriesPrivateView, type SeriesPublicView } from '../../multiplayer/seriesEngine';
+import { SeriesPhone } from './SeriesViews';
 
 interface PhoneRoomViewProps {
   role: PlayerRole;
@@ -39,8 +41,12 @@ export function PhoneRoomView({ role, roomSync, sound }: PhoneRoomViewProps) {
   const enginePublic = safeParse<unknown>(publicState?.gameViewJson);
   const inSync = (privateState?.sessionId ?? 0) === (publicState?.sessionId ?? 0);
   const enginePrivate = inSync ? safeParse<unknown>(privateState?.gameViewJson) : null;
+  const series = safeParse<SeriesPublicView>(publicState?.seriesViewJson);
+  const mine = inSync ? safeParse<SeriesPrivateView>(privateState?.seriesViewJson) : null;
+  const lastMove = !!series && showingLastMove(series);
   // 같은 화면 상태에서 두 번 누르는 중복 전송 방지 (화면이 바뀌거나 오류가 오면 다시 허용)
-  const viewKey = `${publicState?.gameViewJson ?? ''}|${privateState?.gameViewJson ?? ''}`;
+  const viewKey = [publicState?.gameViewJson, privateState?.gameViewJson,
+    publicState?.seriesViewJson, privateState?.seriesViewJson].join('|');
   const sentForRef = useRef<string | null>(null);
   useEffect(() => {
     sentForRef.current = null;
@@ -147,10 +153,13 @@ export function PhoneRoomView({ role, roomSync, sound }: PhoneRoomViewProps) {
       </div>
 
       {/* Auto-Switched Content driven strictly by publicState.stage */}
-      {!publicState || (publicState.phase === 'engine' && !enginePrivate) ? (
+      {!publicState || (publicState.phase === 'engine' && !enginePrivate) || (series && !mine) ? (
         <div className="flex flex-1 items-center justify-center border border-[#283044] bg-[#141824] p-8 text-center text-sm text-[#8B93A7]">
           경기 정보를 불러오고 있어요…
         </div>
+      ) : series && mine && series.phase !== 'in-game' && !lastMove ? (
+        <SeriesPhone key={series.id + series.phase} s={series} mine={mine} role={role}
+          names={publicState.names} paused={roomSync.paused} send={sendEngineAction} />
       ) : publicState.stage === 'lobby' ? (
         <div className="flex flex-col gap-4">
           <div aria-live="polite">
@@ -166,6 +175,14 @@ export function PhoneRoomView({ role, roomSync, sound }: PhoneRoomViewProps) {
               {isReady ? '상대가 준비하면 바로 시작해요.' : '게임을 고르고 두 사람 모두 준비를 누르면 시작해요.'}
             </p>
           </div>
+          <button type="button" data-testid="open-series" disabled={!presence[opponent]?.connected || !presence.display?.connected}
+            onClick={() => sendEngineAction({ type: 'SERIES', command: 'OPEN' })}
+            className="hdp-chamfer flex min-h-[62px] items-center justify-center gap-3 border border-[#D4A84B] bg-gradient-to-r from-[#30220F] via-[#1D1610] to-[#30220F] px-3 py-2 text-[#F5DC93] disabled:opacity-50">
+            <Crown aria-hidden="true" />
+            <span><strong className="block font-kr-display text-lg">3판 2선승 결승전</strong>
+              <span className="block text-xs text-[#E2D4B9]">{presence[opponent]?.connected ? '비밀 밴 · 픽으로 대진 정하기' : '두 사람이 입장하면 열려요'}</span>
+            </span>
+          </button>
           <div role="group" aria-label="이번 경기 선택" className="grid grid-cols-2 gap-2">
             {GAMES_REGISTRY.filter((game) => isMultiplayerReady(game.id)).map((game) => {
               const selected = publicState.selectedGame === game.id;
@@ -218,7 +235,8 @@ export function PhoneRoomView({ role, roomSync, sound }: PhoneRoomViewProps) {
               연결을 기다리고 있어요. TV와 두 사람이 다시 연결되면 이어서 진행해요.
             </p>
           )}
-          <div inert={roomSync.paused} className={roomSync.paused ? 'opacity-40' : 'contents'}>
+          {lastMove && <p role="status" className="text-center text-sm text-[#F5DC93]">경기 종료 · 잠시 후 결과를 공개합니다.</p>}
+          <div inert={roomSync.paused || lastMove} className={roomSync.paused ? 'opacity-40' : 'contents'}>
             <EnginePhone
               key={publicState.sessionId}
               gameId={publicState.selectedGame}

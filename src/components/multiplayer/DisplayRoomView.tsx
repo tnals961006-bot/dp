@@ -16,6 +16,8 @@ import { AutoFit } from './arena/AutoFit';
 import { ArenaStage, ChamferBox, HexPiece, HudTag, Nameplate, P_THEME, PIECE_IMG } from './arena/Arena';
 import { CountdownOverlay, useCountdownOnStart } from './arena/Countdown';
 import { ResultSequence, useResultOnFinish, type ResultPhase } from './arena/ResultSequence';
+import { showingLastMove, type SeriesPublicView } from '../../multiplayer/seriesEngine';
+import { SeriesDisplay, SeriesScoreHeader } from './SeriesViews';
 
 interface DisplayRoomViewProps {
   roomSync: UseRoomSyncResult;
@@ -65,17 +67,18 @@ export function DisplayRoomView({ roomSync, sound }: DisplayRoomViewProps) {
   useWakeLock(true);
 
   const { roomCode, publicState, presence } = roomSync;
+  const series = safeParse<SeriesPublicView>(publicState?.seriesViewJson);
   const connected = { p1: Boolean(presence.p1?.connected), p2: Boolean(presence.p2?.connected) };
   const justJoined = useJustJoined(connected, () => sound.click());
 
   // 대기실→게임: 카운트다운 / 게임→판 결과: 결과 연출과 피스 이동
   const [counting, endCount] = useCountdownOnStart(publicState?.stage);
-  const [showResult, closeResult] = useResultOnFinish(publicState?.stage);
+  const [showResult, closeResult] = useResultOnFinish(series ? undefined : publicState?.stage);
   const [resultPhase, setResultPhase] = useState<ResultPhase>('landed');
 
   useEffect(() => {
-    if (publicState?.stage !== 'lobby') setPickerOpen(false);
-  }, [publicState?.stage]);
+    if (publicState?.stage !== 'lobby' || publicState.seriesViewJson) setPickerOpen(false);
+  }, [publicState?.stage, publicState?.seriesViewJson]);
 
   if (!roomCode || !publicState) {
     return (
@@ -131,6 +134,14 @@ export function DisplayRoomView({ roomSync, sound }: DisplayRoomViewProps) {
       </div>
     </div>
   );
+
+  if (series && series.phase !== 'in-game' && !showingLastMove(series)) {
+    return (
+      <ArenaStage dim={0.62}>
+        <SeriesDisplay s={series} names={publicState.names} paused={roomSync.paused} sound={sound} />
+      </ArenaStage>
+    );
+  }
 
   /* ───────────── 대기실 (입장 대기 → 두 명 입장) ───────────── */
   if (publicState.stage === 'lobby') {
@@ -312,7 +323,7 @@ export function DisplayRoomView({ roomSync, sound }: DisplayRoomViewProps) {
               {bothIn
                 ? selectedGameDef
                   ? `${selectedGameDef.title} · 두 사람 모두 폰에서 준비를 누르면 시작해요`
-                  : '폰이나 TV에서 게임을 골라 주세요'
+                  : '폰에서 3판 2선승 결승전을 열거나 단판 종목을 골라 주세요'
                 : <>폰 카메라로 QR을 찍거나 {shortUrl} 에서 코드 <strong className="text-[#F5DC93]">{roomCode}</strong></>}
             </p>
           </ChamferBox>
@@ -367,7 +378,8 @@ export function DisplayRoomView({ roomSync, sound }: DisplayRoomViewProps) {
 
   return (
     <ArenaStage dim={0.6}>
-      {hud(isResult ? `판 결과 · ${gameTitle}` : gameTitle, (
+      {series && <SeriesScoreHeader s={series} />}
+      {hud(isResult ? `판 결과 · ${gameTitle}` : gameTitle, !series && (
         <IconButton
           label="대기실로 돌아가기"
           onClick={() => {
@@ -384,7 +396,7 @@ export function DisplayRoomView({ roomSync, sound }: DisplayRoomViewProps) {
         bg="rgba(10,8,9,0.86)"
         className="absolute"
         style={{ left: u(2.5), right: u(2.5), top: u(6.8), bottom: u(9.6) }}
-        innerClassName="overflow-hidden"
+        innerClassName={series ? 'overflow-hidden series-board' : 'overflow-hidden'}
         innerStyle={{ padding: `${u(1.2)} ${u(1.6)}` }}
       >
         {roomSync.paused && (

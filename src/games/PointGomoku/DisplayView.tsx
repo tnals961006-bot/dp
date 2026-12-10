@@ -441,6 +441,7 @@ export function PointGomokuDisplayView({
               </p>
 
               <button
+                data-tv-advance=""
                 type="button"
                 onClick={() => {
                   sound.playPiece();
@@ -955,6 +956,7 @@ export function PointGomokuDisplayView({
               {/* 하단 진행 버튼 */}
               {!isRevealMasked && !state.revealStep && state.phase === 'reveal' && (
                 <button
+                  data-tv-advance=""
                   type="button"
                   onClick={() => {
                     sound.click();

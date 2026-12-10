@@ -120,6 +120,7 @@ export function HoldToConfirmButton({
       }}
       onPointerUp={cancelHold}
       onPointerLeave={cancelHold}
+      onContextMenu={(e) => e.preventDefault()}
       onPointerCancel={cancelHold}
       onKeyDown={(e) => {
         if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) {
@@ -138,6 +139,9 @@ export function HoldToConfirmButton({
         borderColor: palette.border,
         color: holding ? '#F3F4F6' : palette.text,
         touchAction: 'none',
+        // 아이폰: 길게 누를 때 뜨는 복사/미리보기 메뉴가 누르기를 끊지 않게
+        WebkitTouchCallout: 'none',
+        WebkitUserSelect: 'none',
       }}
     >
       {/* Animated Fill Gauge */}

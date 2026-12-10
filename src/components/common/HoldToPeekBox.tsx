@@ -52,6 +52,8 @@ export function HoldToPeekBox({
       style={{
         borderColor: peeking ? accentColor : '#283044',
         touchAction: 'none',
+        WebkitTouchCallout: 'none',
+        WebkitUserSelect: 'none',
       }}
     >
       {/* Underlying Secret Content */}

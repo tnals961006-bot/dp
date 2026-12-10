@@ -132,7 +132,11 @@ export function Lobby({
 
       <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-4 sm:gap-8 sm:px-6 sm:py-6">
         {!isInActiveRoom && (
-          <section aria-labelledby="stage-title" className="hdp-stage px-3 pb-4 pt-5 sm:px-8 sm:pb-7 sm:pt-8">
+          <section
+            aria-labelledby="stage-title"
+            className="hdp-stage px-3 pb-4 pt-5 sm:px-8 sm:pb-7 sm:pt-8"
+            style={{ backgroundImage: `linear-gradient(180deg, rgba(11,9,10,0.45) 0%, rgba(11,9,10,0.82) 100%), url(${import.meta.env.BASE_URL}bg-stage-arena.webp)` }}
+          >
             <h1 id="stage-title" className="sr-only">HOME DEVIL&apos;S PLAN — 오늘의 대결</h1>
             <div className="relative flex flex-col items-center">
               <BrandCrest className="hdp-anim-crest hdp-crest-glow h-16 w-16 sm:h-24 sm:w-24" />

@@ -92,7 +92,9 @@
     radial-gradient(40% 60% at 15% 110%, rgba(200, 162, 76, 0.10), transparent 70%),
     radial-gradient(40% 60% at 85% 110%, rgba(143, 169, 196, 0.10), transparent 70%),
     linear-gradient(180deg, #10131C 0%, #0A0C12 100%);
-  border: 1px solid #262C3B;
+  background-size: cover;
+  background-position: center 45%;
+  border: 1px solid rgba(212, 168, 75, 0.35);
 }
 .hdp-stage::before {
   /* 무대 조명 콘 */
@@ -119,13 +121,14 @@
   60% { opacity: 1; transform: scale(1.04); filter: drop-shadow(0 0 30px rgba(241, 223, 168, 0.6)); }
   100% { opacity: 1; transform: scale(1); filter: drop-shadow(0 0 18px rgba(241, 223, 168, 0.35)); }
 }
-@keyframes hdp-plate-left { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
-@keyframes hdp-plate-right { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
-@keyframes hdp-vs-in { from { opacity: 0; letter-spacing: 0.6em; } to { opacity: 1; letter-spacing: 0.12em; } }
+/* 투명도는 건드리지 않음: 애니메이션이 멈춘 브라우저(iOS 저전력 등)에서도 명패가 보이게 */
+@keyframes hdp-plate-left { from { transform: translateX(-28px); } to { transform: none; } }
+@keyframes hdp-plate-right { from { transform: translateX(28px); } to { transform: none; } }
+@keyframes hdp-vs-in { from { letter-spacing: 0.6em; } to { letter-spacing: 0.12em; } }
 .hdp-anim-crest { animation: hdp-crest-in 1.1s cubic-bezier(0.22, 1, 0.36, 1) both; }
-.hdp-anim-left { animation: hdp-plate-left 0.8s 0.35s cubic-bezier(0.22, 1, 0.36, 1) both; }
-.hdp-anim-right { animation: hdp-plate-right 0.8s 0.35s cubic-bezier(0.22, 1, 0.36, 1) both; }
-.hdp-anim-vs { animation: hdp-vs-in 0.9s 0.55s ease-out both; }
+.hdp-anim-left { animation: hdp-plate-left 0.8s cubic-bezier(0.22, 1, 0.36, 1); }
+.hdp-anim-right { animation: hdp-plate-right 0.8s cubic-bezier(0.22, 1, 0.36, 1); }
+.hdp-anim-vs { animation: hdp-vs-in 0.9s ease-out; }
 @media (prefers-reduced-motion: reduce) {
   .hdp-anim-crest, .hdp-anim-left, .hdp-anim-right, .hdp-anim-vs { animation: none; }
 }

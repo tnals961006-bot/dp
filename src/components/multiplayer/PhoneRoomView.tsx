@@ -9,7 +9,7 @@ import {
   Tv,
   X,
 } from 'lucide-react';
-import { getGameById } from '../../games/registry';
+import { GAMES_REGISTRY, getGameById } from '../../games/registry';
 import type { SoundEffects } from '../../games/types';
 import type { UseRoomSyncResult } from '../../hooks/useRoomSync';
 import type { PlayerRole } from '../../multiplayer/types';
@@ -19,6 +19,9 @@ import { CountUpNumber } from '../common/CountUpNumber';
 import { HoldToConfirmButton } from '../common/HoldToConfirmButton';
 import { HoldToPeekBox } from '../common/HoldToPeekBox';
 import { safeParse } from '../../multiplayer/engine';
+import { canReturnToLobby } from '../../multiplayer/protocol';
+import { isMultiplayerReady } from '../../multiplayer/engines';
+import { GameEmblem } from '../common/GameEmblem';
 import { EnginePhone } from '../../multiplayer/views';
 import { CountdownOverlay, useCountdownOnStart } from './arena/Countdown';
 
@@ -32,13 +35,14 @@ export function PhoneRoomView({ role, roomSync, sound }: PhoneRoomViewProps) {
   const [selectedValue, setSelectedValue] = useState<number>(5);
   const { roomCode, publicState, privateState, presence, toastError } = roomSync;
   const enginePublic = safeParse<unknown>(publicState?.gameViewJson);
-  const enginePrivate = safeParse<unknown>(privateState?.gameViewJson);
+  const inSync = (privateState?.sessionId ?? 0) === (publicState?.sessionId ?? 0);
+  const enginePrivate = inSync ? safeParse<unknown>(privateState?.gameViewJson) : null;
   // 같은 화면 상태에서 두 번 누르는 중복 전송 방지 (화면이 바뀌거나 오류가 오면 다시 허용)
   const viewKey = `${publicState?.gameViewJson ?? ''}|${privateState?.gameViewJson ?? ''}`;
   const sentForRef = useRef<string | null>(null);
   useEffect(() => {
     sentForRef.current = null;
-  }, [toastError?.id]);
+  }, [toastError?.id, publicState?.sessionId]);
   const sendEngineAction = (a: unknown) => {
     if (sentForRef.current === viewKey) return;
     sentForRef.current = viewKey;
@@ -48,7 +52,7 @@ export function PhoneRoomView({ role, roomSync, sound }: PhoneRoomViewProps) {
   const [counting, endCount] = useCountdownOnStart(publicState?.stage);
 
   useEffect(() => {
-    const canActNow = Boolean(privateState?.canAct);
+    const canActNow = publicState?.stage === 'game' && Boolean(privateState?.canAct);
     if (canActNow && !prevCanActRef.current) {
       vibrateTurnArrival();
     }
@@ -68,6 +72,8 @@ export function PhoneRoomView({ role, roomSync, sound }: PhoneRoomViewProps) {
     | { p1?: boolean; p2?: boolean }
     | undefined) ?? { p1: false, p2: false };
   const isReady = Boolean(readyMap[role]);
+  const opponent = isP1 ? 'p2' : 'p1';
+  const opponentReady = Boolean(readyMap[opponent]);
 
   return (
     <div className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4">
@@ -139,31 +145,58 @@ export function PhoneRoomView({ role, roomSync, sound }: PhoneRoomViewProps) {
       </div>
 
       {/* Auto-Switched Content driven strictly by publicState.stage */}
-      {!publicState ? (
+      {!publicState || (publicState.phase === 'engine' && !enginePrivate) ? (
         <div className="flex flex-1 items-center justify-center border border-[#283044] bg-[#141824] p-8 text-center text-sm text-[#8B93A7]">
-          공용 화면(DISPLAY)의 방 정보를 동기화하고 있습니다...
+          경기 정보를 불러오고 있어요…
         </div>
       ) : publicState.stage === 'lobby' ? (
-        <div className="flex flex-1 flex-col justify-between gap-6 pt-2">
-          <div className="border-b border-white/10 pb-4">
-            <p className="text-xs text-[#9F9378]">TV 대기실에 들어왔어요</p>
+        <div className="flex flex-col gap-4">
+          <div aria-live="polite">
+            <p className="text-xs text-[#9F9378]">
+              {presence[opponent]?.connected
+                ? `${publicState.names[opponent]} · ${opponentReady ? '준비 완료' : '접속 중'}`
+                : '상대방 입장 대기 중'}
+            </p>
             <h2 className="mt-1 font-kr-display text-2xl font-black text-[#F6EEDC]">
-              {selectedGameDef ? selectedGameDef.title : 'TV에서 게임을 고르는 중'}
+              {selectedGameDef?.title ?? '어떤 게임을 할까요?'}
             </h2>
-            <p className="mt-2 text-sm leading-relaxed text-[#CFC6B4] break-keep">
-              {selectedGameDef
-                ? 'TV에서 경기를 시작하면 이 폰이 바로 조작 화면으로 바뀌어요.'
-                : '준비가 되면 아래 버튼을 눌러 주세요. TV에서 경기를 시작하면 이 폰이 조작 화면으로 바뀌어요.'}
+            <p className="mt-1 text-sm leading-relaxed text-[#CFC6B4] break-keep">
+              {isReady ? '상대가 준비하면 바로 시작해요.' : '게임을 고르고 두 사람 모두 준비를 누르면 시작해요.'}
             </p>
           </div>
-
+          <div role="group" aria-label="이번 경기 선택" className="grid grid-cols-2 gap-2">
+            {GAMES_REGISTRY.filter((game) => isMultiplayerReady(game.id)).map((game) => {
+              const selected = publicState.selectedGame === game.id;
+              return (
+                <button
+                  key={game.id}
+                  type="button"
+                  aria-pressed={selected}
+                  className="flex min-h-[68px] items-center gap-2 border border-white/15 bg-[#171411] px-2 py-2 text-left text-[#E9DFCC]"
+                  style={selected ? { borderColor: textHex, color: textHex, background: `${textHex}18` } : undefined}
+                  onClick={() => {
+                    if (selected) return;
+                    sound.click();
+                    void roomSync.sendInput('SELECT_GAME', { gameId: game.id }, 0);
+                  }}
+                >
+                  <GameEmblem gameId={game.id} className="h-8 w-8 shrink-0" />
+                  <span>
+                    <span className="block text-sm font-bold break-keep">{game.title}</span>
+                    <span className="text-xs opacity-75">{selected ? '선택됨' : game.duration}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
           <button
             type="button"
+            disabled={!selectedGameDef}
             onClick={() => {
-              void roomSync.sendInput('READY_TOGGLE', {}, 0);
+              void roomSync.sendInput('READY_TOGGLE', { ready: !isReady }, 0);
             }}
             aria-pressed={isReady}
-            className="flex min-h-[60px] w-full items-center justify-center gap-2 border font-kr-display text-lg font-black transition-colors"
+            className="flex min-h-[60px] w-full items-center justify-center gap-2 border font-kr-display text-lg font-black transition-colors disabled:opacity-40"
             style={
               isReady
                 ? { borderColor: textHex, color: textHex, background: 'rgba(16,12,9,0.8)', boxShadow: `0 0 18px ${textHex}55` }
@@ -171,7 +204,7 @@ export function PhoneRoomView({ role, roomSync, sound }: PhoneRoomViewProps) {
             }
           >
             <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden="true" />
-            {isReady ? '준비 완료 (다시 누르면 취소)' : '경기 준비 완료'}
+            {!selectedGameDef ? '게임을 골라 주세요' : isReady ? '준비 완료 (다시 누르면 취소)' : '경기 준비 완료'}
           </button>
         </div>
       ) : (publicState.stage === 'game' || publicState.stage === 'result') &&
@@ -179,6 +212,7 @@ export function PhoneRoomView({ role, roomSync, sound }: PhoneRoomViewProps) {
         publicState.selectedGame ? (
         <div className="flex flex-1 flex-col gap-3">
           <EnginePhone
+            key={publicState.sessionId}
             gameId={publicState.selectedGame}
             role={role}
             view={enginePrivate}
@@ -316,10 +350,17 @@ export function PhoneRoomView({ role, roomSync, sound }: PhoneRoomViewProps) {
           <p className="font-mono text-xs tabular-nums text-[#B4BCCF]">
             최종 점수 {publicState.scores.p1} : {publicState.scores.p2}
           </p>
-          <p className="mt-2 text-xs text-[#8B93A7]">
-            공용 화면(DISPLAY)에서 다음 게임을 시작하면 자동으로 전환됩니다.
-          </p>
         </BorderBeamCard>
+      )}
+      {publicState && canReturnToLobby(publicState) && (
+        <button
+          type="button"
+          className="mb-4 min-h-[54px] w-full border bg-[#171411] font-kr-display text-lg font-black"
+          style={{ color: textHex, borderColor: textHex }}
+          onClick={() => void roomSync.sendInput('RETURN_LOBBY')}
+        >
+          다음 경기 고르기
+        </button>
       )}
     </div>
   );

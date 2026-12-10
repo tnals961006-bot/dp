@@ -310,11 +310,9 @@ export function DisplayRoomView({ roomSync, sound }: DisplayRoomViewProps) {
           <ChamferBox small border="rgba(212,168,75,0.45)" bg="rgba(11,9,10,0.85)" innerStyle={{ padding: `${u(0.5)} ${u(2.4)}` }}>
             <p className="text-[#F2ECE1]" style={{ fontSize: u(1.35) }}>
               {bothIn
-                ? pickerOpen
-                  ? selectedGameDef
-                    ? `${selectedGameDef.title} — 아래 버튼을 누르면 시작해요`
-                    : '게임을 하나 골라 주세요'
-                  : '두 사람 모두 들어왔어요. 게임을 골라 시작해요'
+                ? selectedGameDef
+                  ? `${selectedGameDef.title} · 두 사람 모두 폰에서 준비를 누르면 시작해요`
+                  : '폰이나 TV에서 게임을 골라 주세요'
                 : <>폰 카메라로 QR을 찍거나 {shortUrl} 에서 코드 <strong className="text-[#F5DC93]">{roomCode}</strong></>}
             </p>
           </ChamferBox>

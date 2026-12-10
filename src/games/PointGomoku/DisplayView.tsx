@@ -37,6 +37,7 @@ interface PointGomokuDisplayViewProps {
   onConfirmCellsLocal?: (cells: PGCoord[]) => void;
   onOpenLocalBid?: (player: PGPlayer) => void;
   onNextTurn: () => void;
+  onCountdownEnd?: () => void;
   onFinalizeResult?: () => void;
   onRematch?: () => void;
 }
@@ -52,13 +53,13 @@ export function PointGomokuDisplayView({
   onConfirmCellsLocal,
   onOpenLocalBid,
   onNextTurn,
+  onCountdownEnd,
   onFinalizeResult,
   onRematch,
 }: PointGomokuDisplayViewProps) {
   const [draftCells, setDraftCells] = useState<PGCoord[]>([]);
   const [selectHint, setSelectHint] = useState<string | null>(null);
 
-  const [countdownActive, setCountdownActive] = useState<boolean>(false);
   const [revealedTurnKey, setRevealedTurnKey] = useState<string | null>(null);
   const celebratedFinishRef = useRef<string | null>(null);
 
@@ -71,21 +72,12 @@ export function PointGomokuDisplayView({
     ? `${state.currentReveal.turnNumber}-${state.phase}`
     : null;
 
-  useEffect(() => {
-    if (
-      (state.phase === 'reveal' || state.phase === 'finished') &&
-      state.currentReveal &&
-      revealTurnKey &&
-      revealTurnKey !== revealedTurnKey
-    ) {
-      setCountdownActive(true);
-    } else if (state.phase !== 'reveal' && state.phase !== 'finished') {
-      setCountdownActive(false);
-    }
-  }, [revealTurnKey, revealedTurnKey, state.currentReveal, state.phase]);
-
   const finishCountdown = () => {
-    setCountdownActive(false);
+    if (mode === 'multiplayer-display') {
+      sound.cardFlip();
+      onCountdownEnd?.();
+      return;
+    }
     if (revealTurnKey) {
       setRevealedTurnKey(revealTurnKey);
     }
@@ -101,10 +93,10 @@ export function PointGomokuDisplayView({
     }
   };
 
-  const isRevealMasked =
-    countdownActive &&
-    (state.phase === 'reveal' || state.phase === 'finished') &&
-    Boolean(state.currentReveal);
+  const isRevealMasked = mode === 'multiplayer-display'
+    ? state.revealStep === 'countdown'
+    : Boolean(revealTurnKey && revealTurnKey !== revealedTurnKey &&
+        (state.phase === 'reveal' || state.phase === 'finished'));
 
   const candidateCells: PGCoord[] = (() => {
     if (mode !== 'local' || state.phase !== 'select-cells') return [];
@@ -274,7 +266,7 @@ export function PointGomokuDisplayView({
           const isActiveTurn =
             (state.phase === 'select-cells' && isFirst) ||
             (state.phase === 'bidding' && !state.bidSubmitted[role]) ||
-            (state.phase === 'finished' && state.winner === role);
+            (!isRevealMasked && state.phase === 'finished' && state.winner === role);
 
           return (
             <BorderBeamCard
@@ -962,7 +954,7 @@ export function PointGomokuDisplayView({
               )}
 
               {/* 하단 진행 버튼 */}
-              {!isRevealMasked && state.phase === 'reveal' && (
+              {!isRevealMasked && !state.revealStep && state.phase === 'reveal' && (
                 <button
                   type="button"
                   onClick={() => {

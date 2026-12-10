@@ -1,5 +1,5 @@
 import type { MultiplayerGameEngine } from '../../../multiplayer/engine';
-import { otherRole } from '../../../multiplayer/engine';
+import { otherRole, pendingTurn } from '../../../multiplayer/engine';
 import type { PlayerRole } from '../../../multiplayer/types';
 import type { PlayerId } from '../../types';
 import {
@@ -221,7 +221,7 @@ export const cardJanggiEngine: MultiplayerGameEngine<CJState, CJAction> = {
   },
 
   turn(s) {
-    if (s.phase === 'setup') return 'both';
+    if (s.phase === 'setup') return pendingTurn(s.queues.p1 !== null, s.queues.p2 !== null);
     if (s.phase === 'playing' || s.phase === 'refill') return s.turn;
     return null;
   },

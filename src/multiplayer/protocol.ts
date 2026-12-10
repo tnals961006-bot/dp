@@ -7,7 +7,7 @@ import type {
   PrivatePlayerState,
   PublicRoomState,
 } from './types';
-import { getEngine } from './engines';
+import { getEngine, MULTIPLAYER_ENGINES } from './engines';
 import { safeParse } from './engine';
 
 /** 12 hours in milliseconds: active rooms within 12h are never overwritten */
@@ -99,6 +99,7 @@ export function createInitialHostState(params: {
 }): HostAuthoritativeState {
   const now = params.createdAt;
   const publicSnapshot: PublicRoomState = {
+    sessionId: params.createdAt,
     roomCode: params.roomCode,
     stage: 'lobby',
     selectedGame: params.selectedGame ?? null,
@@ -115,13 +116,10 @@ export function createInitialHostState(params: {
     updatedAt: now,
   };
 
-  const basePrivate = (role: PlayerRole): PrivatePlayerState => ({
-    canAct: true,
-    prompt:
-      role === 'p1'
-        ? '공용 화면(DISPLAY)에서 게임을 선택하고 시작할 때까지 대기해 주세요.'
-        : '공용 화면(DISPLAY)에서 게임을 선택하고 시작할 때까지 대기해 주세요.',
-    allowedActions: ['READY_TOGGLE', 'UPDATE_NAME'],
+  const basePrivate = (): PrivatePlayerState => ({
+    canAct: false,
+    prompt: '게임을 고르고 두 사람 모두 준비를 누르면 시작합니다.',
+    allowedActions: ['SELECT_GAME', 'READY_TOGGLE', 'UPDATE_NAME'],
     secretLabel: null,
     secretValue: null,
     numericBounds: null,
@@ -143,10 +141,40 @@ export function createInitialHostState(params: {
     },
     publicSnapshot,
     privateSnapshots: {
-      p1: basePrivate('p1'),
-      p2: basePrivate('p2'),
+      p1: basePrivate(),
+      p2: basePrivate(),
     },
   };
+}
+
+// 재경기에서도 이전 판의 준비·진행 입력이 뒤늦게 적용되지 않도록 구분한다.
+export function roomLobby(
+  host: HostAuthoritativeState,
+  gameId: GameId | null,
+  now = Date.now()
+): HostAuthoritativeState {
+  if (host.stage === 'lobby' && host.selectedGame === gameId) return host;
+  const lobby = createInitialHostState({
+    roomCode: host.roomCode,
+    createdAt: host.createdAt,
+    names: host.publicSnapshot.names,
+    pieces: host.publicSnapshot.pieces,
+    selectedGame: gameId,
+  });
+  lobby.lastInputId = host.lastInputId ?? lobby.lastInputId;
+  lobby.publicSnapshot.sessionId = (host.publicSnapshot.sessionId ?? 0) + 1;
+  lobby.publicSnapshot.statusBanner = '게임을 고르고 두 사람 모두 준비를 누르면 시작합니다.';
+  lobby.publicSnapshot.updatedAt = now;
+  lobby.privateSnapshots.p1.updatedAt = now;
+  lobby.privateSnapshots.p2.updatedAt = now;
+  return lobby;
+}
+
+export function canReturnToLobby(room: PublicRoomState): boolean {
+  if (room.stage === 'result') return true;
+  if (room.stage !== 'game') return false;
+  const view = safeParse<{ phase?: string; winner?: string }>(room.gameViewJson);
+  return view?.phase === 'draw' || view?.winner === 'draw';
 }
 
 /**
@@ -167,7 +195,7 @@ export function validatePlayerInput(
   }
 
   // Deduplication check: ignore inputs already processed by DISPLAY
-  if (hostState.lastInputId[role] === input.inputId) {
+  if (hostState.lastInputId?.[role] === input.inputId) {
     return { status: 'duplicate' };
   }
 
@@ -179,14 +207,38 @@ export function validatePlayerInput(
     return { status: 'invalid', reason: '라운드 번호는 정수여야 합니다.' };
   }
 
+  if (input.sessionId !== undefined && input.sessionId !== (hostState.publicSnapshot.sessionId ?? 0)) {
+    // 양쪽에서 같은 게임이나 다음 경기 버튼을 동시에 눌러도 두 번째 입력은 조용히 무시한다.
+    if (hostState.stage === 'lobby' && (input.type === 'RETURN_LOBBY' ||
+        (input.type === 'SELECT_GAME' && input.payload?.gameId === hostState.selectedGame))) {
+      return { status: 'duplicate' };
+    }
+    return { status: 'invalid', reason: '경기가 바뀌었습니다. 현재 화면을 확인해 주세요.' };
+  }
+
+  if (input.type === 'RETURN_LOBBY') {
+    return canReturnToLobby(hostState.publicSnapshot)
+      ? { status: 'accepted' }
+      : { status: 'invalid', reason: '경기가 끝나면 다음 게임을 고를 수 있습니다.' };
+  }
+
   // Lobby utility actions are allowed in lobby stage
   if (hostState.stage === 'lobby') {
+    if (input.type === 'SELECT_GAME') {
+      const id = input.payload?.gameId;
+      return typeof id === 'string' && Object.prototype.hasOwnProperty.call(MULTIPLAYER_ENGINES, id)
+        ? { status: 'accepted' }
+        : { status: 'invalid', reason: '선택할 수 없는 게임입니다.' };
+    }
+    if (input.type === 'READY_TOGGLE' && !hostState.selectedGame) {
+      return { status: 'invalid', reason: '먼저 게임을 골라 주세요.' };
+    }
     if (input.type === 'READY_TOGGLE' || input.type === 'UPDATE_NAME') {
       return { status: 'accepted' };
     }
     return {
       status: 'invalid',
-      reason: '아직 게임이 시작되지 않았습니다. 공용 화면에서 게임을 시작해 주세요.',
+      reason: '아직 게임이 시작되지 않았습니다. 두 사람 모두 준비를 눌러 주세요.',
     };
   }
 
@@ -271,7 +323,14 @@ export function applyValidatedInput(
     [role]: input.inputId,
   };
 
+  if (input.type === 'RETURN_LOBBY') {
+    return { ...roomLobby(hostState, hostState.selectedGame, now), lastInputId: nextLastInputId };
+  }
+
   if (hostState.stage === 'lobby') {
+    if (input.type === 'SELECT_GAME') {
+      return { ...roomLobby(hostState, input.payload.gameId as GameId, now), lastInputId: nextLastInputId };
+    }
     const prevReady = (hostState.secretData.ready as {
       p1: boolean;
       p2: boolean;
@@ -280,8 +339,12 @@ export function applyValidatedInput(
     if (input.type === 'READY_TOGGLE') {
       const nextReady = {
         ...prevReady,
-        [role]: !prevReady[role],
+        [role]: typeof input.payload?.ready === 'boolean' ? input.payload.ready : !prevReady[role],
       };
+      if (nextReady.p1 && nextReady.p2) {
+        const started = startEngineGame({ ...hostState, lastInputId: nextLastInputId }, now);
+        if (started) return started;
+      }
       return {
         ...hostState,
         lastInputId: nextLastInputId,
@@ -513,7 +576,8 @@ export function projectEngineState(
   const banner = engine.banner(engineState, names);
 
   const privateOf = (role: PlayerRole): PrivatePlayerState => ({
-    canAct: !finished,
+    sessionId: host.publicSnapshot.sessionId ?? 0,
+    canAct: turn === 'both' || turn === role,
     prompt: banner,
     allowedActions: finished ? [] : ['GAME_ACTION'],
     secretLabel: null,
@@ -553,11 +617,29 @@ export function startEngineGame(host: HostAuthoritativeState, now: number = Date
   if (!engine) return null;
   const state = engine.init(host.publicSnapshot.names);
   return projectEngineState(
-    { ...host, round: 1, publicSnapshot: { ...host.publicSnapshot, round: 1, winnerRole: null } },
+    {
+      ...host,
+      round: 1,
+      secretData: {},
+      publicSnapshot: {
+        ...host.publicSnapshot,
+        sessionId: (host.publicSnapshot.sessionId ?? 0) + 1,
+        round: 1,
+        winnerRole: null,
+        gamePublic: null,
+      },
+    },
     state,
     now,
-    '공용 화면에서 경기를 시작했습니다.'
+    '경기를 시작했습니다.'
   );
+}
+
+// 이전 버전에서 저장한 화면도 현재의 비공개 정보 처리 방식으로 다시 만든다.
+export function restoreEngineViews(host: HostAuthoritativeState): HostAuthoritativeState {
+  if (host.phase !== 'engine') return host;
+  const state = safeParse(host.secretData?.[ENGINE_STATE_KEY]);
+  return state === null ? host : projectEngineState(host, state, Date.now(), null, true);
 }
 
 /** 폰(p1/p2) 또는 공용 화면의 게임 행동을 엔진에 적용 */

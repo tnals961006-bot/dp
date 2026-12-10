@@ -1,9 +1,9 @@
 import type { MultiplayerGameEngine } from '../../../multiplayer/engine';
-import { otherRole } from '../../../multiplayer/engine';
+import { otherRole, pendingTurn } from '../../../multiplayer/engine';
 import type { PlayerRole } from '../../../multiplayer/types';
 import { TOTAL_ROUNDS, TUBE_SPECS, validateArrangement } from '../logic';
 
-/** 그라데이션 실시간 멀티플레이 엔진 (로컬 버전과 같은 규칙) */
+/** 그라데이션 실시간 멀티플레이 엔진 */
 
 export type GradPhase =
   | 'setup' // 두 사람이 동시에 각자 폰에서 비밀 배치
@@ -11,7 +11,7 @@ export type GradPhase =
   | 'turn-second'
   | 'round-reveal'
   | 'tie-decision'
-  | 'sd-commit' // 서든데스: 두 사람 동시에 비밀 숫자
+  | 'sd-commit' // 검정 통 읽기
   | 'sd-reveal'
   | 'finished';
 
@@ -29,6 +29,11 @@ export interface GradRoundRecord {
   winner: PlayerRole | null;
 }
 
+export interface BlackDuel {
+  hider: PlayerRole;
+  choices: [number, number];
+}
+
 export interface GradState {
   phase: GradPhase;
   round: number;
@@ -39,7 +44,8 @@ export interface GradState {
   firstPick: GradPick | null;
   secondPick: GradPick | null;
   history: GradRoundRecord[];
-  sd: { round: number; p1: number | null; p2: number | null };
+  // 구버전에서 이미 연장전에 들어간 방은 당시 규칙으로 마친다.
+  sd: { round: number; p1: number | null; p2: number | null; duel?: BlackDuel };
   winner: PlayerRole | null;
   endReason: string | null;
 }
@@ -87,7 +93,7 @@ export const gradationEngine: MultiplayerGameEngine<GradState, GradAction> = {
     };
   },
 
-  apply(s, actor, action) {
+  apply(s, actor, action, rng = Math.random) {
     switch (action.type) {
       case 'SETUP': {
         if (actor === 'display') return { error: '폰에서만 배치할 수 있습니다.' };
@@ -151,12 +157,16 @@ export const gradationEngine: MultiplayerGameEngine<GradState, GradAction> = {
             state: { ...s, phase: 'finished', winner: w, endReason: `최종 점수 ${s.scores.p1} : ${s.scores.p2}` },
           };
         }
-        return { state: { ...s, phase: 'tie-decision' } };
+        // 실제로 사용한 양 끝 검정 통의 숫자는 정규전이 끝나면 모두 공개되어 있다.
+        const hider = rng() < 0.5 ? 'p1' : 'p2';
+        const row = s.arrangements[hider]!;
+        const duel: BlackDuel = { hider, choices: [row[0], row[row.length - 1]] };
+        return { state: { ...s, phase: 'tie-decision', sd: { ...s.sd, duel } } };
       }
 
       case 'START_SD': {
         if (s.phase !== 'tie-decision') return { error: '서든데스를 시작할 수 없습니다.' };
-        return { state: { ...s, phase: 'sd-commit', sd: { round: 1, p1: null, p2: null } } };
+        return { state: { ...s, phase: 'sd-commit' } };
       }
 
       case 'SD_PICK': {
@@ -164,6 +174,13 @@ export const gradationEngine: MultiplayerGameEngine<GradState, GradAction> = {
         if (s.phase !== 'sd-commit') return { error: '서든데스 입력 단계가 아닙니다.' };
         if (s.sd[actor] !== null) return { error: '이미 제출했습니다.' };
         const v = action.value;
+        const duel = s.sd.duel;
+        if (duel) {
+          if (actor !== duel.hider && s.sd[duel.hider] === null) {
+            return { error: '상대가 먼저 검정 통을 고릅니다.' };
+          }
+          if (!duel.choices.includes(v)) return { error: '검정 통 두 개 중 하나를 고르세요.' };
+        }
         if (!Number.isInteger(v) || v < 0 || v > 9) return { error: '0~9 사이 숫자를 고르세요.' };
         const sd = { ...s.sd, [actor]: v };
         const both = sd.p1 !== null && sd.p2 !== null;
@@ -172,6 +189,18 @@ export const gradationEngine: MultiplayerGameEngine<GradState, GradAction> = {
 
       case 'SD_NEXT': {
         if (s.phase !== 'sd-reveal') return { error: '아직 공개 전입니다.' };
+        if (s.sd.duel) {
+          const { hider } = s.sd.duel;
+          const guessed = s.sd.p1 === s.sd.p2;
+          return {
+            state: {
+              ...s,
+              phase: 'finished',
+              winner: guessed ? otherRole(hider) : hider,
+              endReason: `검정 통 ${s.sd[hider]} · ${guessed ? '추리 성공' : '숨기기 성공'} (정규 ${s.scores.p1}:${s.scores.p2})`,
+            },
+          };
+        }
         const w = judge(s.sd.p1!, s.sd.p2!);
         if (w) {
           return {
@@ -194,7 +223,17 @@ export const gradationEngine: MultiplayerGameEngine<GradState, GradAction> = {
   publicView(s) {
     const revealCurrent = s.phase === 'round-reveal';
     const pickPublic = (p: GradPick | null) =>
-      p ? { role: p.role, slot: p.slot, value: revealCurrent ? p.value : null } : null;
+      p && {
+        role: p.role,
+        colorKey: TUBE_SPECS[p.slot].colorKey,
+        ...(revealCurrent ? { slot: p.slot } : {}),
+        value: revealCurrent ? p.value : null,
+      };
+    // 사용 표시만으로도 같은 색 두 통을 구별할 수 있다. 후공이 제출할 때까지 보류한다.
+    const used = { p1: { ...s.used.p1 }, p2: { ...s.used.p2 } };
+    if (s.phase === 'turn-second' && s.firstPick) {
+      delete used[s.firstPick.role][String(s.firstPick.slot)];
+    }
     return {
       phase: s.phase,
       round: s.round,
@@ -202,13 +241,14 @@ export const gradationEngine: MultiplayerGameEngine<GradState, GradAction> = {
       firstMover: firstMoverOf(s.round),
       mover: currentMover(s),
       setupDone: { p1: s.arrangements.p1 !== null, p2: s.arrangements.p2 !== null },
-      used: s.used,
+      used,
       scores: s.scores,
       firstPick: pickPublic(s.firstPick),
       secondPick: pickPublic(s.secondPick),
       history: s.history,
       sd: {
         round: s.sd.round,
+        duel: s.sd.duel,
         submitted: { p1: s.sd.p1 !== null, p2: s.sd.p2 !== null },
         values: s.phase === 'sd-reveal' || s.phase === 'finished' ? { p1: s.sd.p1, p2: s.sd.p2 } : null,
       },
@@ -247,6 +287,12 @@ export const gradationEngine: MultiplayerGameEngine<GradState, GradAction> = {
       case 'tie-decision':
         return `최종 ${s.scores.p1} : ${s.scores.p2} 동점 — 서든데스로 승부를 가립니다`;
       case 'sd-commit':
+        if (s.sd.duel) {
+          const { hider } = s.sd.duel;
+          return s.sd[hider] === null
+            ? `${names[hider]} 님이 검정 통을 고르고 있습니다`
+            : `${names[otherRole(hider)]} 님이 숨긴 숫자를 추리합니다`;
+        }
         return `서든데스 ${s.sd.round}차전 · 각자 폰에서 0~9 비밀 숫자를 내세요`;
       case 'sd-reveal':
         return `서든데스 ${s.sd.round}차전 공개!`;
@@ -260,7 +306,12 @@ export const gradationEngine: MultiplayerGameEngine<GradState, GradAction> = {
   },
 
   turn(s) {
-    if (s.phase === 'setup' || s.phase === 'sd-commit') return 'both';
+    if (s.phase === 'sd-commit') {
+      if (!s.sd.duel) return pendingTurn(s.sd.p1 !== null, s.sd.p2 !== null);
+      const { hider } = s.sd.duel;
+      return s.sd[hider] === null ? hider : otherRole(hider);
+    }
+    if (s.phase === 'setup') return pendingTurn(s.arrangements.p1 !== null, s.arrangements.p2 !== null);
     return currentMover(s);
   },
 };

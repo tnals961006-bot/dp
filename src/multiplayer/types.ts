@@ -20,6 +20,7 @@ export interface RoomPresenceMap {
 }
 
 export interface PlayerInputMessage {
+  sessionId?: number;
   inputId: string;
   type: string;
   payload: Record<string, unknown>;
@@ -41,6 +42,7 @@ export interface NumericActionBounds {
 }
 
 export interface PrivatePlayerState {
+  sessionId?: number;
   canAct: boolean;
   prompt: string;
   allowedActions: string[];
@@ -54,6 +56,7 @@ export interface PrivatePlayerState {
 }
 
 export interface PublicRoomState {
+  sessionId?: number;
   roomCode: string;
   stage: RoomScreenStage;
   selectedGame: GameId | null;

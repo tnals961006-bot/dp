@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import type { EngineDisplayProps, EnginePhoneProps } from '../../../multiplayer/views';
 import { PointGomokuDisplayView } from '../DisplayView';
 import { PointGomokuControllerView } from '../ControllerView';
@@ -9,9 +10,24 @@ export function PointGomokuMpDisplay({
   sound,
   onAction,
 }: EngineDisplayProps) {
+  const state = view as PGPublicState;
+  const { turnNumber, revealStep } = state;
+  const dispatch = useRef(onAction);
+  dispatch.current = onAction;
+
+  useEffect(() => {
+    if (!revealStep || revealStep === 'countdown') return;
+    // 셋째 카드까지 뒤집힌 뒤 착수하고, 마지막 수는 승리 모달 전에 한 번 더 보여 준다.
+    const timer = window.setTimeout(() => {
+      dispatch.current({ type: 'ADVANCE_REVEAL', turn: turnNumber, step: revealStep });
+    }, revealStep === 'bids' ? 850 : 1200);
+    return () => window.clearTimeout(timer);
+  }, [turnNumber, revealStep]);
+
   return (
     <PointGomokuDisplayView
-      state={view as PGPublicState}
+      state={state}
+      onCountdownEnd={() => onAction({ type: 'ADVANCE_REVEAL', turn: turnNumber, step: 'countdown' })}
       names={names}
       sound={sound}
       mode="multiplayer-display"
@@ -57,7 +73,10 @@ export function PointGomokuMpPhone({
           경기 시작
         </button>
       )}
-      {pub.phase === 'reveal' && (
+      {pub.revealStep && (
+        <p className="text-center text-sm text-[#D9BE7E]">TV에서 입찰 결과를 확인하세요.</p>
+      )}
+      {pub.phase === 'reveal' && !pub.revealStep && (
         <button
           type="button"
           onClick={() => send({ type: 'NEXT' })}

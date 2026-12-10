@@ -3,13 +3,14 @@ import { motion } from 'framer-motion';
 import type { EngineDisplayProps } from '../../../multiplayer/views';
 import { P_STYLE } from '../../../multiplayer/views';
 import type { PlayerRole } from '../../../multiplayer/types';
-import { TUBE_SPECS } from '../logic';
+import { TUBE_SPECS, publicTubeSpec } from '../logic';
 import { ArenaDuelTube, TubeVisual } from '../TubeVisual';
-import type { GradPhase, GradRoundRecord } from './engine';
+import type { BlackDuel, GradPhase, GradRoundRecord } from './engine';
 
 interface PickView {
   role: PlayerRole;
-  slot: number;
+  slot?: number;
+  colorKey?: string;
   value: number | null;
 }
 
@@ -26,6 +27,7 @@ interface GradPublicView {
   secondPick: PickView | null;
   history: GradRoundRecord[];
   sd: {
+    duel?: BlackDuel;
     round: number;
     submitted: { p1: boolean; p2: boolean };
     values: { p1: number | null; p2: number | null } | null;
@@ -85,7 +87,7 @@ export function GradationDisplay({ view, names, sound, onAction }: EngineDisplay
         </div>
       );
     }
-    const spec = TUBE_SPECS[pick.slot];
+    const spec = publicTubeSpec(pick);
     const isWinner = revealed && lastRecord?.winner === role;
     return (
       <ArenaDuelTube
@@ -109,10 +111,12 @@ export function GradationDisplay({ view, names, sound, onAction }: EngineDisplay
   const pickOf = (role: PlayerRole) =>
     v.firstPick?.role === role ? v.firstPick : v.secondPick?.role === role ? v.secondPick : null;
 
+  const duel = v.sd.duel;
   const isActive = (role: PlayerRole) =>
     v.mover === role ||
     (v.phase === 'setup' && !v.setupDone[role]) ||
-    (v.phase === 'sd-commit' && !v.sd.submitted[role]);
+    (v.phase === 'sd-commit' && !v.sd.submitted[role] &&
+      (!duel || role === duel.hider || v.sd.submitted[duel.hider]));
 
   const scoreBlock = (role: PlayerRole) => {
     const st = P_STYLE[role];
@@ -205,7 +209,9 @@ export function GradationDisplay({ view, names, sound, onAction }: EngineDisplay
               {v.scores.p1} : {v.scores.p2} 동점!
             </p>
             <p className="mt-2 text-[#9F9378]">
-              서든데스: 각자 0~9 중 숫자 하나를 비밀로 내고 큰 쪽이 승리
+              {duel
+                ? `${names[duel.hider]} 님이 ${duel.choices.join(' 또는 ')} 중 하나를 숨깁니다. 상대가 맞히면 상대 승리!`
+                : '각자 0~9 중 숫자 하나를 비밀로 내고 큰 쪽이 승리'}
             </p>
           </div>
         )}
@@ -213,13 +219,14 @@ export function GradationDisplay({ view, names, sound, onAction }: EngineDisplay
         {(v.phase === 'sd-commit' || v.phase === 'sd-reveal') && (
           <div className="text-center">
             <p className="font-display text-sm font-semibold tracking-[0.3em] text-[#E56B5E]">
-              서든데스 {v.sd.round}차전
+              {duel ? `검정 통 읽기 · ${duel.choices.join(' 또는 ')}` : `서든데스 ${v.sd.round}차전`}
             </p>
             <div className="mt-5 flex justify-center gap-16">
               {ROLES.map((r) => (
                 <div key={r} className="flex flex-col items-center">
                   <p className="mb-2 font-kr-display font-bold" style={{ color: P_STYLE[r].text }}>
                     {P_STYLE[r].symbol} {names[r]}
+                    {duel && (duel.hider === r ? ' · 숨기기' : ' · 맞히기')}
                   </p>
                   <motion.div
                     key={`${v.sd.round}-${v.sd.values?.[r] ?? 'x'}`}

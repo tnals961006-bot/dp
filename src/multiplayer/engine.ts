@@ -30,6 +30,11 @@ export interface MultiplayerGameEngine<S = unknown, A = unknown> {
   turn(state: S): PlayerRole | 'both' | null;
 }
 
+export function pendingTurn(p1Done: boolean, p2Done: boolean): PlayerRole | 'both' | null {
+  if (p1Done) return p2Done ? null : 'p2';
+  return p2Done ? 'p1' : 'both';
+}
+
 export function otherRole(role: PlayerRole): PlayerRole {
   return role === 'p1' ? 'p2' : 'p1';
 }

@@ -293,8 +293,13 @@ export const hitStayEngine: MultiplayerGameEngine<HSState, HSAction> = {
 
   publicView(s) {
     const revealAll = s.phase === 'showdown' || s.phase === 'finished' && s.showdown !== null;
-    const cardsPublic = (hand: DeckCard[]) =>
-      hand.map((c) => ({ id: c.id, faceUp: c.faceUp, value: c.faceUp || revealAll ? c.value : null }));
+    // 저장된 이전 경기의 카드 ID도 공용 화면에 전달하지 않는다.
+    const cardsPublic = (role: PlayerRole) =>
+      s.hands[role].map((c, index) => ({
+        id: `${s.round}-${role}-${index}`,
+        faceUp: c.faceUp,
+        value: c.faceUp || revealAll ? c.value : null,
+      }));
     return {
       phase: s.phase,
       round: s.round,
@@ -309,7 +314,7 @@ export const hitStayEngine: MultiplayerGameEngine<HSState, HSAction> = {
       turn: isBetting(s.phase) || s.phase === 'hit-stay' ? s.turn : null,
       streetBets: s.streetBets,
       stayed: s.stayed,
-      hands: { p1: cardsPublic(s.hands.p1), p2: cardsPublic(s.hands.p2) },
+      hands: { p1: cardsPublic('p1'), p2: cardsPublic('p2') },
       showdown: s.showdown,
       fold: s.fold,
       logs: s.logs,

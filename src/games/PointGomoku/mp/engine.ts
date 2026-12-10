@@ -1,4 +1,4 @@
-import type { MultiplayerGameEngine } from '../../../multiplayer/engine';
+import { pendingTurn, type MultiplayerGameEngine } from '../../../multiplayer/engine';
 import {
   advanceToNextTurn,
   createInitialPointGomokuState,
@@ -6,10 +6,15 @@ import {
   reducer,
   startFirstTurnAfterCoinToss,
 } from '../engine';
-import type { PGBidTuple, PGCoord, PGHostState } from '../types';
+import type { PGBidTuple, PGCoord, PGHostState, PGRevealStep } from '../types';
 
 /** 포인트 오목: 원래 있던 호스트 엔진(reducer/project)을 공통 멀티플레이 규약에 연결 */
+type LiveState = PGHostState & {
+  presentation?: { step: PGRevealStep; previousBoard: string };
+};
+
 export type PGMpAction =
+  | { type: 'ADVANCE_REVEAL'; turn: number; step: PGRevealStep }
   | { type: 'START' }
   | { type: 'CELLS'; cells: PGCoord[] }
   | { type: 'BID'; bids: PGBidTuple }
@@ -18,7 +23,7 @@ export type PGMpAction =
 let seq = 0;
 const uid = () => `mp-${Date.now()}-${(seq += 1)}`;
 
-export const pointGomokuEngine: MultiplayerGameEngine<PGHostState, PGMpAction> = {
+export const pointGomokuEngine: MultiplayerGameEngine<LiveState, PGMpAction> = {
   id: 'point-omok',
 
   init(_names, rng) {
@@ -26,6 +31,22 @@ export const pointGomokuEngine: MultiplayerGameEngine<PGHostState, PGMpAction> =
   },
 
   apply(s, actor, action) {
+    // TV가 현재 단계의 연출을 마쳐야만 다음 단계로 이동한다. 재접속해도 같은 단계에서 재개한다.
+    if (s.presentation) {
+      const { step, previousBoard } = s.presentation;
+      if (actor !== 'display' || action.type !== 'ADVANCE_REVEAL' ||
+          action.turn !== s.turnNumber || action.step !== step) {
+        return { error: '입찰 결과를 공개하고 있습니다.' };
+      }
+      if (step === 'countdown') {
+        return { state: { ...s, presentation: { step: 'bids', previousBoard } } };
+      }
+      if (step === 'bids' && s.phase === 'finished') {
+        return { state: { ...s, presentation: { step: 'stones', previousBoard } } };
+      }
+      const { presentation, ...settled } = s;
+      return { state: settled };
+    }
     switch (action.type) {
       case 'START':
         if (s.phase !== 'coin-toss') return { error: '이미 시작했습니다.' };
@@ -43,6 +64,12 @@ export const pointGomokuEngine: MultiplayerGameEngine<PGHostState, PGMpAction> =
           round: s.turnNumber,
         });
         if (res.error) return { error: res.error };
+        if (action.type === 'BID' && res.nextState.currentReveal) {
+          return { state: {
+            ...res.nextState,
+            presentation: { step: 'countdown', previousBoard: s.board },
+          } };
+        }
         return { state: res.nextState };
       }
       default:
@@ -51,14 +78,28 @@ export const pointGomokuEngine: MultiplayerGameEngine<PGHostState, PGMpAction> =
   },
 
   publicView(s) {
-    return project(s).publicState;
+    const view = project(s).publicState;
+    if (!s.presentation) return view;
+    const { step, previousBoard } = s.presentation;
+    return {
+      ...view,
+      phase: 'reveal',
+      revealStep: step,
+      board: step === 'stones' ? view.board : previousBoard,
+      currentReveal: step === 'countdown' ? null : view.currentReveal,
+      lastPlacedCells: step === 'stones' ? view.lastPlacedCells : [],
+      winningLine: step === 'stones' ? view.winningLine : [],
+      winner: null,
+      winReason: null,
+    };
   },
 
   privateView(s, role) {
-    return project(s).private[role];
+    return project(s.presentation ? { ...s, phase: 'reveal' } : s).private[role];
   },
 
   outcome(s) {
+    if (s.presentation) return null;
     if (s.phase === 'finished' && (s.winner === 'p1' || s.winner === 'p2')) {
       return { winner: s.winner, summary: s.winReason ?? `${s.turnNumber}턴 만에 5목 완성` };
     }
@@ -66,6 +107,9 @@ export const pointGomokuEngine: MultiplayerGameEngine<PGHostState, PGMpAction> =
   },
 
   banner(s, names) {
+    if (s.presentation?.step === 'countdown') return '입찰 완료 · 잠시 후 동시에 공개합니다';
+    if (s.presentation?.step === 'bids') return '두 사람의 입찰 금액을 공개합니다';
+    if (s.presentation?.step === 'stones') return '착수 결과를 확인하세요';
     switch (s.phase) {
       case 'coin-toss':
         return `코인 토스! 선공은 ${names[s.firstPlayer]}`;
@@ -86,7 +130,7 @@ export const pointGomokuEngine: MultiplayerGameEngine<PGHostState, PGMpAction> =
 
   turn(s) {
     if (s.phase === 'select-cells') return s.firstPlayer;
-    if (s.phase === 'bidding') return 'both';
+    if (s.phase === 'bidding') return pendingTurn(s.secretBids.p1 !== null, s.secretBids.p2 !== null);
     return null;
   },
 };

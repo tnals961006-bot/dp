@@ -168,3 +168,31 @@
   border-color: rgba(200, 162, 76, 0.7);
   background: radial-gradient(80% 60% at 50% 0%, color-mix(in srgb, var(--tile-accent) 12%, transparent), transparent 70%), linear-gradient(180deg, #141826 0%, #0D1018 100%);
 }
+
+/* ───────── 방송 무대(아레나) 공용 ───────── */
+.hdp-arena {
+  --u: 12.8px; /* 16:9 무대 폭의 1% (JS가 화면에 맞게 다시 넣음) */
+  --p1: #D4A84B; --p1-bright: #F5DC93;
+  --p2: #5DA2E8; --p2-bright: #C9E2FA;
+  color: #F2ECE1;
+}
+.hdp-chamfer {
+  --c: calc(var(--u) * 1.2);
+  clip-path: polygon(var(--c) 0, calc(100% - var(--c)) 0, 100% var(--c), 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, var(--c) 100%, 0 calc(100% - var(--c)), 0 var(--c));
+}
+.hdp-chamfer-sm { --c: calc(var(--u) * 0.6); }
+.hdp-gold-text {
+  background: linear-gradient(180deg, #FFF2C6 0%, #D4A84B 55%, #8A6421 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+@keyframes hdp-breathe { 0%, 100% { opacity: 0.3; } 50% { opacity: 0.85; } }
+.hdp-breathe { animation: hdp-breathe 2.4s ease-in-out infinite; }
+@keyframes hdp-join { 0% { transform: scale(1); } 45% { transform: scale(1.03); } 100% { transform: scale(1); } }
+.hdp-join { animation: hdp-join 0.5s cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes hdp-dots { 0%, 20% { opacity: 0.2; } 50% { opacity: 1; } 100% { opacity: 0.2; } }
+.hdp-dot { animation: hdp-dots 1.4s infinite; }
+.hdp-dot:nth-child(2) { animation-delay: 0.2s; }
+.hdp-dot:nth-child(3) { animation-delay: 0.4s; }
+@media (prefers-reduced-motion: reduce) {
+  .hdp-breathe, .hdp-join, .hdp-dot { animation: none; }
+}

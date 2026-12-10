@@ -1,48 +1,74 @@
 import { useEffect, useRef, useState } from 'react';
-import { motion } from 'framer-motion';
 import { QRCodeSVG } from 'qrcode.react';
-import {
-  ArrowLeft,
-  Crown,
-  LogOut,
-  Play,
-  QrCode,
-  Radio,
-  Tv,
-  Volume2,
-  Wifi,
-  WifiOff,
-} from 'lucide-react';
+import { ArrowLeft, LogOut, Volume2, VolumeX, X } from 'lucide-react';
 import { GAMES_REGISTRY, getGameById } from '../../games/registry';
-import type { SoundEffects } from '../../games/types';
+import { GAME_HOOKS } from '../../games/hooks';
+import type { GameId, SoundEffects } from '../../games/types';
 import type { UseRoomSyncResult } from '../../hooks/useRoomSync';
 import { useWakeLock } from '../../hooks/useWakeLock';
 import { fireConfetti } from '../../utils/confetti';
 import { buildRoomJoinUrl } from '../../utils/qrJoin';
-import { BorderBeamCard } from '../common/BorderBeamCard';
-import { CountUpNumber } from '../common/CountUpNumber';
 import { GameEmblem } from '../common/GameEmblem';
 import { isMultiplayerReady } from '../../multiplayer/engines';
 import { safeParse } from '../../multiplayer/engine';
 import { EngineDisplay } from '../../multiplayer/views';
+import { ArenaStage, ChamferBox, HexPiece, HudTag, Nameplate, P_THEME, PIECE_IMG } from './arena/Arena';
 
 interface DisplayRoomViewProps {
   roomSync: UseRoomSyncResult;
   sound: SoundEffects;
 }
 
+type Role = 'p1' | 'p2';
+const u = (n: number) => `calc(var(--u)*${n})`;
+
+/** 참가자가 막 들어온 순간을 몇 초 동안 기억 (입장 점등 연출용) */
+function useJustJoined(connected: Record<Role, boolean>, onJoin: () => void) {
+  const prev = useRef(connected);
+  const [just, setJust] = useState<Record<Role, boolean>>({ p1: false, p2: false });
+  useEffect(() => {
+    (['p1', 'p2'] as const).forEach((r) => {
+      if (connected[r] && !prev.current[r]) {
+        setJust((j) => ({ ...j, [r]: true }));
+        onJoin();
+        window.setTimeout(() => setJust((j) => ({ ...j, [r]: false })), 4000);
+      }
+    });
+    prev.current = connected;
+  }, [connected.p1, connected.p2]); // eslint-disable-line react-hooks/exhaustive-deps
+  return just;
+}
+
+function IconButton({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      title={label}
+      className="hdp-chamfer hdp-chamfer-sm flex items-center justify-center bg-[#D4A84B]/70 transition-colors hover:bg-[#F5DC93] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5DC93]"
+      style={{ width: u(3.6), height: u(3.6), padding: 2 }}
+    >
+      <span className="hdp-chamfer hdp-chamfer-sm flex h-full w-full items-center justify-center bg-[#0E0B0A] text-[#F2ECE1]">
+        {children}
+      </span>
+    </button>
+  );
+}
+
 export function DisplayRoomView({ roomSync, sound }: DisplayRoomViewProps) {
   const [audioUnlocked, setAudioUnlocked] = useState<boolean>(false);
-  const { isActive: wakeLockActive } = useWakeLock(true);
+  const [pickerOpen, setPickerOpen] = useState<boolean>(false);
+  useWakeLock(true);
   const lastCelebratedKeyRef = useRef<string | null>(null);
 
   const { roomCode, publicState, presence } = roomSync;
+  const connected = { p1: Boolean(presence.p1?.connected), p2: Boolean(presence.p2?.connected) };
+  const justJoined = useJustJoined(connected, () => sound.click());
 
-  // Fire confetti & victory fanfare ONLY on DISPLAY when a match concludes
+  // 판이 끝나면 공용 화면에서만 축포와 승리 효과음
   useEffect(() => {
-    if (!publicState || publicState.stage !== 'result' || !publicState.winnerRole) {
-      return;
-    }
+    if (!publicState || publicState.stage !== 'result' || !publicState.winnerRole) return;
     const key = `${publicState.roomCode}-${publicState.round}-${publicState.winnerRole}`;
     if (lastCelebratedKeyRef.current === key) return;
     lastCelebratedKeyRef.current = key;
@@ -50,458 +76,358 @@ export function DisplayRoomView({ roomSync, sound }: DisplayRoomViewProps) {
     sound.gameVictory();
   }, [publicState, sound]);
 
+  useEffect(() => {
+    if (publicState?.stage !== 'lobby') setPickerOpen(false);
+  }, [publicState?.stage]);
+
   if (!roomCode || !publicState) {
     return (
-      <div className="flex flex-1 items-center justify-center border border-[#283044] bg-[#141824] p-8 text-sm text-[#8B93A7]">
-        방 상태를 불러오는 중입니다...
-      </div>
+      <ArenaStage dim={0.5}>
+        <div className="flex h-full items-center justify-center" style={{ fontSize: u(1.8) }}>
+          무대를 준비하는 중이에요…
+        </div>
+      </ArenaStage>
     );
   }
 
-  const p1Connected = Boolean(presence.p1?.connected);
-  const p2Connected = Boolean(presence.p2?.connected);
+  const bothIn = connected.p1 && connected.p2;
   const engineView = safeParse<unknown>(publicState.gameViewJson);
-  const selectedGameDef = publicState.selectedGame
-    ? getGameById(publicState.selectedGame)
-    : null;
+  const selectedGameDef = publicState.selectedGame ? getGameById(publicState.selectedGame) : null;
+  const readyMap = (publicState.gamePublic?.ready as { p1?: boolean; p2?: boolean } | undefined) ?? {};
 
-  const submittedMap = (publicState.gamePublic?.submitted as
-    | { p1?: boolean; p2?: boolean }
-    | undefined) ?? { p1: false, p2: false };
-  const lastReveal = publicState.gamePublic?.lastReveal as
-    | { p1: number; p2: number }
-    | null
-    | undefined;
-  const readyMap = (publicState.gamePublic?.ready as
-    | { p1?: boolean; p2?: boolean }
-    | undefined) ?? { p1: false, p2: false };
+  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://localhost';
+  const pathname = typeof window !== 'undefined' ? window.location.pathname : '/';
+  const joinRole: Role = !connected.p1 ? 'p1' : 'p2';
+  const joinUrl = buildRoomJoinUrl(origin, pathname, roomCode, joinRole);
+  const shortUrl = `${window.location.host}${pathname.replace(/\/$/, '')}`;
 
-  const origin =
-    typeof window !== 'undefined' ? window.location.origin : 'https://localhost';
-  const pathname =
-    typeof window !== 'undefined' ? window.location.pathname : '/';
-  const p1JoinUrl = buildRoomJoinUrl(origin, pathname, roomCode, 'p1');
-  const p2JoinUrl = buildRoomJoinUrl(origin, pathname, roomCode, 'p2');
+  const soundButton = !audioUnlocked ? (
+    <button
+      type="button"
+      onClick={() => {
+        setAudioUnlocked(true);
+        if (sound.isMuted) sound.toggleMute();
+        sound.reveal();
+      }}
+      className="hdp-chamfer hdp-chamfer-sm bg-[#D4A84B] font-bold text-[#1A1206] transition-colors hover:bg-[#F5DC93]"
+      style={{ height: u(3.6), padding: `0 ${u(1.4)}`, fontSize: u(1.2) }}
+    >
+      <span className="inline-flex items-center" style={{ gap: u(0.5) }}>
+        <Volume2 style={{ width: u(1.5), height: u(1.5) }} aria-hidden="true" />
+        소리 켜기
+      </span>
+    </button>
+  ) : (
+    <IconButton label={sound.isMuted ? '소리 켜기' : '소리 끄기'} onClick={() => sound.toggleMute()}>
+      {sound.isMuted ? <VolumeX style={{ width: u(1.6), height: u(1.6) }} /> : <Volume2 style={{ width: u(1.6), height: u(1.6) }} />}
+    </IconButton>
+  );
 
-  return (
-    <div className="flex flex-1 flex-col gap-4">
-      {/* StandbyME First-Screen Audio Autoplay Unlock Banner */}
-      {!audioUnlocked && (
-        <BorderBeamCard active variant="gold" innerClassName="px-5 py-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <Volume2
-                className="h-5 w-5 shrink-0 text-[#D4A84B]"
-                aria-hidden="true"
-              />
-              <div>
-                <p className="text-sm font-bold text-[#F3F4F6]">
-                  스탠바이미 공용 화면 사운드 활성화
-                </p>
-                <p className="text-xs text-[#B4BCCF]">
-                  브라우저 자동재생 제한을 해제해야 카운트다운·공개 효과음이 공용
-                  화면에서 출력됩니다.
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                setAudioUnlocked(true);
-                if (sound.isMuted) {
-                  sound.toggleMute();
-                }
-                sound.reveal();
-              }}
-              className="inline-flex min-h-[44px] items-center gap-2 bg-[#D4A84B] px-5 py-2.5 text-sm font-bold text-[#0B0D14] transition-colors hover:bg-[#EAC46D] whitespace-nowrap"
-            >
-              <Volume2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>소리 켜고 시작</span>
-            </button>
-          </div>
-        </BorderBeamCard>
-      )}
+  const hud = (left: string, extra?: React.ReactNode) => (
+    <div className="absolute flex items-start justify-between" style={{ left: u(2.5), right: u(2.5), top: u(2) }}>
+      <HudTag>{left}</HudTag>
+      <div className="flex items-center" style={{ gap: u(0.8) }}>
+        <HudTag>
+          방 코드 <strong className="font-bold tracking-[0.12em] text-[#F5DC93]" data-testid="display-room-code">{roomCode}</strong>
+        </HudTag>
+        {soundButton}
+        {extra}
+      </div>
+    </div>
+  );
 
-      {/* Top Row: Giant Room Code + Side-by-Side P1/P2 QR Codes + Connected Status Cards */}
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-        {/* Room Code & Host Exit */}
-        <BorderBeamCard
-          active={publicState.stage === 'lobby'}
-          variant="gold"
-          className="xl:col-span-4"
-          innerClassName="flex flex-col justify-between gap-4 p-5"
+  /* ───────────── 대기실 (입장 대기 → 두 명 입장) ───────────── */
+  if (publicState.stage === 'lobby') {
+    const playerCard = (role: Role) => {
+      const t = P_THEME[role];
+      const on = connected[role];
+      const name = publicState.names[role];
+      const pieces = publicState.pieces[role];
+      const ready = Boolean(readyMap[role]);
+      if (!on) {
+        return (
+          <ChamferBox
+            border="rgba(160,180,205,0.28)"
+            bg="rgba(15,22,32,0.78)"
+            style={{ height: u(13.5) }}
+            innerClassName="relative flex flex-col items-center justify-center"
+            innerStyle={{ gap: u(0.8) }}
+          >
+            <span className="absolute rounded-full border border-white/15 text-[#A9B6C4]" style={{ left: u(1.4), top: u(1.1), fontSize: u(1.05), padding: `${u(0.2)} ${u(0.8)}` }}>
+              {t.label}
+            </span>
+            <svg aria-hidden="true" viewBox="0 0 120 138" className="hdp-breathe" style={{ width: u(4), height: u(4.6) }}>
+              <polygon points="60,4 116,36 116,102 60,134 4,102 4,36" fill="none" stroke="#C9E2FA" strokeWidth="5" strokeDasharray="14 10" />
+            </svg>
+            <span className="text-[#C8C0B0]" style={{ fontSize: u(1.35) }}>
+              {t.label} 자리가 비어 있어요
+            </span>
+          </ChamferBox>
+        );
+      }
+      return (
+        <ChamferBox
+          key={`${role}-${justJoined[role]}`}
+          border={t.main}
+          bg={t.panel}
+          className={justJoined[role] ? 'hdp-join' : ''}
+          style={{ height: u(13.5), boxShadow: `0 0 ${u(2.4)} ${t.glow}`, filter: `drop-shadow(0 0 ${u(1)} ${t.glow})` }}
+          innerClassName="flex flex-col justify-between"
+          innerStyle={{ padding: `${u(1.1)} ${u(1.6)}` }}
         >
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <div className="flex items-center gap-2 text-xs text-[#D4A84B]">
-                <Tv className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span className="font-semibold">공용 화면 (DISPLAY)</span>
-                {wakeLockActive && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <span className="text-[#2ECC71]">Wake Lock</span>
-                  </>
-                )}
-              </div>
-              <p className="mt-1 text-xs text-[#8B93A7]">
-                QR을 스캔하거나 아래 4자리 코드로 바로 입장하세요
-              </p>
-            </div>
+          <div className="flex items-center justify-between">
+            <span className="rounded-full bg-black/35" style={{ fontSize: u(1.05), padding: `${u(0.2)} ${u(0.8)}`, color: t.bright }}>
+              {t.label}
+              {justJoined[role] ? ' · 방금 들어옴' : ''}
+            </span>
+            <span className="flex items-center rounded-full bg-black/35" style={{ gap: u(0.35), padding: `${u(0.15)} ${u(0.8)} ${u(0.15)} ${u(0.4)}`, fontSize: u(1.1) }}>
+              {Array.from({ length: Math.min(pieces, 5) }).map((_, i) => (
+                <HexPiece key={i} color={role === 'p1' ? 'gold' : 'blue'} size={1.4} />
+              ))}
+              <span className="text-[#F2ECE1]">피스 {pieces}</span>
+            </span>
+          </div>
+          <p className="truncate font-kr-display font-bold" style={{ fontSize: u(4), lineHeight: 1.05, color: role === 'p1' ? '#FFF6D8' : '#F2F7FC' }}>
+            {name}
+          </p>
+          <p style={{ fontSize: u(1.05), color: t.bright }}>
+            {ready ? '준비 완료' : '접속 완료'} · {t.label}
+          </p>
+        </ChamferBox>
+      );
+    };
 
+    const canStart = Boolean(publicState.selectedGame && isMultiplayerReady(publicState.selectedGame));
+
+    return (
+      <ArenaStage dim={0.18}>
+        {hud(bothIn ? '대기실 · 무대 준비 완료' : '대기실 · 참가자 입장 중', (
+          <IconButton
+            label="방 닫고 나가기"
+            onClick={() => {
+              sound.click();
+              void roomSync.leaveRoom();
+            }}
+          >
+            <LogOut style={{ width: u(1.5), height: u(1.5) }} />
+          </IconButton>
+        ))}
+
+        {/* 로고 */}
+        <div className="absolute inset-x-0 flex flex-col items-center" style={{ top: u(3.2) }}>
+          <img src={PIECE_IMG.gold} alt="" aria-hidden="true" style={{ width: u(5.2), height: u(5.2), filter: 'drop-shadow(0 0 calc(var(--u)*1.6) rgba(245,220,147,0.55))' }} />
+          <h1 className="hdp-gold-text font-display font-bold" style={{ fontSize: u(4.6), lineHeight: 1.1, letterSpacing: '0.04em', filter: 'drop-shadow(0 6px 20px rgba(0,0,0,0.85))' }}>
+            HOME DEVIL&apos;S PLAN
+          </h1>
+          <div className="flex items-center text-[#E9DDBF]" style={{ gap: u(1), marginTop: u(0.4) }}>
+            <span aria-hidden="true" className="h-px bg-gradient-to-r from-transparent to-[#D4A84B]" style={{ width: u(6) }} />
+            <span aria-hidden="true" className="rotate-45 bg-[#D4A84B]" style={{ width: u(0.6), height: u(0.6) }} />
+            <span className="font-kr-display font-semibold" style={{ fontSize: u(1.7) }}>둘만의 두뇌 서바이벌</span>
+            <span aria-hidden="true" className="rotate-45 bg-[#D4A84B]" style={{ width: u(0.6), height: u(0.6) }} />
+            <span aria-hidden="true" className="h-px bg-gradient-to-l from-transparent to-[#D4A84B]" style={{ width: u(6) }} />
+          </div>
+        </div>
+
+        {/* 왼쪽: QR 카드 */}
+        <ChamferBox
+          border="linear-gradient(160deg,#F5DC93,#8A6421)"
+          bg="rgba(18,15,13,0.85)"
+          className="absolute transition-opacity duration-500"
+          style={{ left: u(5), top: u(17), width: u(22), height: u(29), opacity: bothIn ? 0.4 : 1 }}
+          innerClassName="flex flex-col items-center justify-between"
+          innerStyle={{ padding: `${u(1.3)} ${u(1.2)}` }}
+        >
+          <p className="text-[#E9DDBF]" style={{ fontSize: u(1.3) }}>스마트폰 카메라로 QR 스캔</p>
+          <div className="rounded-[calc(var(--u)*1.2)] bg-white" style={{ padding: u(0.9) }} data-testid="display-qr" title={joinUrl}>
+            <QRCodeSVG
+              value={joinUrl}
+              size={512}
+              level="H"
+              bgColor="#FFFFFF"
+              fgColor="#120E10"
+              imageSettings={{ src: PIECE_IMG.gold, height: 110, width: 110, excavate: true }}
+              style={{ width: u(15.5), height: u(15.5), display: 'block' }}
+            />
+          </div>
+          <div className="text-center">
+            <p className="text-[#C8C0B0]" style={{ fontSize: u(1.1) }}>{shortUrl}</p>
+            <p className="font-bold text-[#F5DC93]" style={{ fontSize: u(1.75) }}>방 코드 {roomCode}</p>
+          </div>
+        </ChamferBox>
+
+        {/* 오른쪽: 참가자 카드 */}
+        <div className="absolute flex flex-col" style={{ right: u(5), top: u(17), width: u(26), gap: u(2) }}>
+          {playerCard('p1')}
+          {playerCard('p2')}
+        </div>
+
+        {/* 게임 고르기 (두 명 입장 후) */}
+        {pickerOpen && (
+          <ChamferBox
+            border="linear-gradient(160deg,#F5DC93,#8A6421)"
+            bg="rgba(12,10,9,0.94)"
+            className="absolute"
+            style={{ left: u(12), right: u(12), top: u(16.6), height: u(29.6) }}
+            innerClassName="flex flex-col"
+            innerStyle={{ padding: `${u(1.4)} ${u(1.8)}`, gap: u(1.2) }}
+          >
+            <div className="flex items-center justify-between">
+              <p className="font-kr-display font-bold text-[#F5DC93]" style={{ fontSize: u(2) }}>어떤 게임으로 붙을까요?</p>
+              <IconButton label="닫기" onClick={() => setPickerOpen(false)}>
+                <X style={{ width: u(1.5), height: u(1.5) }} />
+              </IconButton>
+            </div>
+            <div className="grid flex-1 grid-cols-3" style={{ gap: u(1) }}>
+              {GAMES_REGISTRY.map((game) => {
+                const sel = publicState.selectedGame === game.id;
+                return (
+                  <button
+                    key={game.id}
+                    type="button"
+                    onClick={() => {
+                      sound.click();
+                      void roomSync.displaySelectGame(game.id as GameId);
+                    }}
+                    className={`hdp-chamfer hdp-chamfer-sm text-left transition-transform ${sel ? 'scale-[1.03]' : ''}`}
+                    style={{ padding: 2, background: sel ? '#F5DC93' : 'rgba(212,168,75,0.35)' }}
+                  >
+                    <span
+                      className="hdp-chamfer hdp-chamfer-sm flex h-full w-full items-center"
+                      style={{ gap: u(1), padding: `${u(0.8)} ${u(1)}`, background: sel ? 'linear-gradient(160deg,#3A2C14,#1C150C)' : 'rgba(20,16,14,0.95)' }}
+                    >
+                      <GameEmblem gameId={game.id} className="h-[calc(var(--u)*4)] w-[calc(var(--u)*4)] shrink-0" />
+                      <span className="min-w-0">
+                        <span className="block font-kr-display font-bold" style={{ fontSize: u(1.7), color: sel ? '#FFF6D8' : '#F2ECE1' }}>{game.title}</span>
+                        <span className="block text-[#C8C0B0]" style={{ fontSize: u(1.1) }}>{GAME_HOOKS[game.id]}</span>
+                        <span className="block text-[#8E8779]" style={{ fontSize: u(1), marginTop: u(0.2) }}>약 {game.duration}</span>
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </ChamferBox>
+        )}
+
+        {/* 아래: 안내 + 버튼 */}
+        <div className="absolute inset-x-0 flex flex-col items-center" style={{ top: u(47.2), gap: u(1) }}>
+          <ChamferBox small border="rgba(212,168,75,0.45)" bg="rgba(11,9,10,0.85)" innerStyle={{ padding: `${u(0.5)} ${u(2.4)}` }}>
+            <p className="text-[#F2ECE1]" style={{ fontSize: u(1.35) }}>
+              {bothIn
+                ? pickerOpen
+                  ? selectedGameDef
+                    ? `${selectedGameDef.title} — 아래 버튼을 누르면 시작해요`
+                    : '게임을 하나 골라 주세요'
+                  : '두 사람 모두 들어왔어요. 게임을 골라 시작해요'
+                : <>폰 카메라로 QR을 찍거나 {shortUrl} 에서 코드 <strong className="text-[#F5DC93]">{roomCode}</strong></>}
+            </p>
+          </ChamferBox>
+          {!bothIn ? (
+            <div
+              className="hdp-chamfer flex items-center bg-[#3A2E1C]/90 font-kr-display font-bold text-[#B9AE98]"
+              style={{ height: u(4.2), padding: `0 ${u(3.4)}`, gap: u(0.8), fontSize: u(1.75) }}
+            >
+              {connected.p1 ? '참가자 2를' : '참가자를'} 기다리는 중
+              <span aria-hidden="true"><span className="hdp-dot">.</span><span className="hdp-dot">.</span><span className="hdp-dot">.</span></span>
+            </div>
+          ) : !pickerOpen ? (
             <button
               type="button"
               onClick={() => {
                 sound.click();
-                void roomSync.leaveRoom();
+                setPickerOpen(true);
               }}
-              className="inline-flex h-9 shrink-0 items-center gap-1.5 border border-[#283044] bg-[#0B0D14] px-2.5 text-xs font-semibold text-[#B4BCCF] transition-colors hover:border-[#C0392B] hover:text-[#FCA5A5] whitespace-nowrap"
+              className="hdp-chamfer font-kr-display font-bold text-[#1A1206] transition-transform hover:scale-[1.02]"
+              style={{ height: u(4.2), padding: `0 ${u(4)}`, fontSize: u(1.9), background: 'linear-gradient(180deg,#FFF2C6,#D4A84B 60%,#A97B28)', boxShadow: `0 0 ${u(3)} rgba(212,168,75,0.55)` }}
             >
-              <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>나가기</span>
+              게임 고르러 가기 ▶
             </button>
-          </div>
-
-          <div
-            data-testid="display-room-code"
-            className="border border-[#D4A84B]/80 bg-[#0B0D14] px-5 py-3 text-center font-mono text-4xl font-bold tracking-[0.28em] text-[#D4A84B] tabular-nums sm:text-5xl"
-          >
-            {roomCode}
-          </div>
-        </BorderBeamCard>
-
-        {/* P1 ● Gold & P2 ◆ Steel Blue QR + Animated Connection Cards */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:col-span-8">
-          {(
-            [
-              {
-                role: 'p1' as const,
-                symbol: 'P1 ●',
-                title: 'P1 골드 입장 QR',
-                subtitle: 'PLAYER 1 · GOLD',
-                accent: '#D4A84B',
-                textHex: '#D4A84B',
-                variant: 'gold' as const,
-                joinUrl: p1JoinUrl,
-                connected: p1Connected,
-                ready: Boolean(readyMap.p1),
-              },
-              {
-                role: 'p2' as const,
-                symbol: 'P2 ◆',
-                title: 'P2 스틸 블루 입장 QR',
-                subtitle: 'PLAYER 2 · STEEL',
-                accent: '#6B8CAE',
-                textHex: '#93B5D6',
-                variant: 'steel' as const,
-                joinUrl: p2JoinUrl,
-                connected: p2Connected,
-                ready: Boolean(readyMap.p2),
-              },
-            ] as const
-          ).map((slot) => (
-            <motion.div
-              key={slot.role}
-              initial={false}
-              animate={
-                slot.connected
-                  ? { scale: [0.97, 1.02, 1], opacity: 1 }
-                  : { scale: 1, opacity: 0.95 }
-              }
-              transition={{ duration: 0.45, ease: 'easeOut' }}
-            >
-              <BorderBeamCard
-                active={slot.connected}
-                variant={slot.variant}
-                className="h-full"
-                innerClassName="flex items-center justify-between gap-4 p-4"
-              >
-                <div className="flex min-w-0 flex-1 flex-col justify-between self-stretch">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span
-                        className="font-mono text-xs font-bold tracking-wider"
-                        style={{ color: slot.textHex }}
-                      >
-                        {slot.symbol}
-                      </span>
-                      <span
-                        className={`inline-flex items-center gap-1 text-[11px] font-bold ${
-                          slot.connected ? 'text-[#2ECC71]' : 'text-[#6B7280]'
-                        }`}
-                      >
-                        {slot.connected ? (
-                          <Wifi className="h-3.5 w-3.5" aria-hidden="true" />
-                        ) : (
-                          <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
-                        )}
-                        <span>{slot.connected ? '접속 완료' : '스캔 대기'}</span>
-                      </span>
-                    </div>
-
-                    <p className="mt-1.5 truncate text-base font-bold text-[#F3F4F6]">
-                      {publicState.names[slot.role]}
-                    </p>
-                    <p className="mt-0.5 font-mono text-xs tabular-nums text-[#8B93A7]">
-                      보유 피스{' '}
-                      <CountUpNumber
-                        value={publicState.pieces[slot.role]}
-                        className="font-bold text-[#F3F4F6]"
-                      />
-                      P
-                    </p>
-                  </div>
-
-                  <div className="mt-3 flex items-center gap-1.5 text-[11px]">
-                    <QrCode
-                      className="h-3.5 w-3.5 shrink-0"
-                      style={{ color: slot.textHex }}
-                      aria-hidden="true"
-                    />
-                    <span className="truncate font-semibold" style={{ color: slot.textHex }}>
-                      {publicState.stage === 'lobby' && slot.connected
-                        ? slot.ready
-                          ? '경기 준비 완료'
-                          : '입장 완료 · 준비 대기'
-                        : slot.title}
-                    </span>
-                  </div>
-                </div>
-
-                {/* High-contrast Scannable QR Code (shown prominently in Lobby) */}
-                {publicState.stage === 'lobby' && (
-                  <div
-                    data-testid={`display-qr-${slot.role}`}
-                    className="shrink-0 border-2 bg-white p-2"
-                    style={{ borderColor: slot.accent }}
-                    title={slot.joinUrl}
-                  >
-                    <QRCodeSVG
-                      value={slot.joinUrl}
-                      size={104}
-                      level="M"
-                      bgColor="#FFFFFF"
-                      fgColor="#0B0D14"
-                    />
-                  </div>
-                )}
-              </BorderBeamCard>
-            </motion.div>
-          ))}
-        </div>
-      </div>
-
-      {/* Stage 1: DISPLAY LOBBY (Game Picker + Launch) */}
-      {publicState.stage === 'lobby' && (
-        <div className="flex flex-1 flex-col gap-4 border border-[#283044] bg-[#141824] p-5">
-          <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#283044] pb-4">
-            <div className="min-w-0 flex-1" />
-
+          ) : (
             <button
               type="button"
-              disabled={!publicState.selectedGame || !isMultiplayerReady(publicState.selectedGame)}
+              disabled={!canStart}
               onClick={() => {
                 sound.reveal();
                 void roomSync.displayStartSelectedGame();
               }}
-              className="inline-flex min-h-[46px] items-center justify-center gap-2 bg-[#D4A84B] px-6 py-2.5 text-sm font-bold text-[#0B0D14] transition-colors hover:bg-[#EAC46D] disabled:cursor-not-allowed disabled:opacity-40 whitespace-nowrap"
+              className="hdp-chamfer font-kr-display font-bold text-[#1A1206] transition-transform hover:scale-[1.02] disabled:cursor-not-allowed disabled:opacity-40"
+              style={{ height: u(4.2), padding: `0 ${u(4)}`, fontSize: u(1.9), background: 'linear-gradient(180deg,#FFF2C6,#D4A84B 60%,#A97B28)' }}
             >
-              <Play className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>
-                {selectedGameDef
-                  ? isMultiplayerReady(selectedGameDef.id)
-                    ? `[${selectedGameDef.title}] 경기 시작`
-                    : `[${selectedGameDef.title}] 멀티플레이 준비 중`
-                  : '아래에서 게임을 선택하세요'}
-              </span>
+              {selectedGameDef ? `${selectedGameDef.title}로 경기 시작 ▶` : '게임을 골라 주세요'}
             </button>
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {GAMES_REGISTRY.map((game) => {
-              const isSelected = publicState.selectedGame === game.id;
-              return (
-                <BorderBeamCard
-                  key={game.id}
-                  active={isSelected}
-                  variant="gold"
-                >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      sound.click();
-                      void roomSync.displaySelectGame(game.id);
-                    }}
-                    className="flex h-full w-full items-start gap-3 p-4 text-left transition-colors hover:bg-[#1C2233]/60"
-                  >
-                    <GameEmblem gameId={game.id} className="h-11 w-11 shrink-0" />
-                    <div className="min-w-0">
-                      <p
-                        className={`text-sm font-bold ${
-                          isSelected ? 'text-[#D4A84B]' : 'text-[#F3F4F6]'
-                        }`}
-                      >
-                        {game.title}
-                        {!isMultiplayerReady(game.id) && (
-                          <span className="ml-2 border border-[#283044] px-1.5 py-0.5 text-[10px] font-medium text-[#8B93A7]">
-                            준비 중
-                          </span>
-                        )}
-                      </p>
-                      <p className="mt-0.5 line-clamp-2 text-xs text-[#8B93A7]">
-                        {game.tagline}
-                      </p>
-                    </div>
-                  </button>
-                </BorderBeamCard>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* Stage 2 & 3: DISPLAY LIVE GAME STAGE / RESULT */}
-      {(publicState.stage === 'game' || publicState.stage === 'result') && (
-        <div className="flex flex-1 flex-col justify-between gap-4 border border-[#283044] bg-[#141824] p-6">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#283044] pb-4">
-            <div className="flex items-center gap-3">
-              {selectedGameDef && (
-                <GameEmblem gameId={selectedGameDef.id} className="h-10 w-10" />
-              )}
-              <div>
-                <p className="font-mono text-xs tabular-nums text-[#D4A84B]">
-                  {engineView ? 'LIVE MULTIPLAYER' : `ROUND ${publicState.round} · LIVE MULTIPLAYER`}
-                </p>
-                <h2 className="text-xl font-bold text-[#F3F4F6]">
-                  {selectedGameDef?.title ?? '실시간 대결'}
-                </h2>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                sound.click();
-                void roomSync.displayReturnToLobby();
-              }}
-              className="inline-flex min-h-[40px] items-center gap-1.5 border border-[#283044] bg-[#0B0D14] px-4 text-xs font-semibold text-[#F3F4F6] transition-colors hover:border-[#D4A84B] hover:text-[#D4A84B] whitespace-nowrap"
-            >
-              <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>로비로 돌아가기</span>
-            </button>
-          </div>
-
-          {engineView && selectedGameDef ? (
-            <EngineDisplay
-              gameId={selectedGameDef.id}
-              view={engineView}
-              names={publicState.names}
-              sound={sound}
-              onAction={(a) => void roomSync.displayGameAction(a)}
-            />
-          ) : (
-          <>
-          {/* Center Scoreboard & Live Submission Indicators */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {(
-              [
-                {
-                  role: 'p1' as const,
-                  symbol: 'P1 ●',
-                  accent: '#D4A84B',
-                  variant: 'gold' as const,
-                  submitted: Boolean(submittedMap.p1),
-                  revealVal: lastReveal?.p1 ?? null,
-                },
-                {
-                  role: 'p2' as const,
-                  symbol: 'P2 ◆',
-                  accent: '#93B5D6',
-                  variant: 'steel' as const,
-                  submitted: Boolean(submittedMap.p2),
-                  revealVal: lastReveal?.p2 ?? null,
-                },
-              ] as const
-            ).map((p) => {
-              const isActiveTurn =
-                publicState.stage === 'game' &&
-                (publicState.turn === p.role || publicState.turn === 'both') &&
-                !p.submitted;
-              const isWinner =
-                publicState.stage === 'result' &&
-                publicState.winnerRole === p.role;
-
-              return (
-                <BorderBeamCard
-                  key={p.role}
-                  active={isActiveTurn || isWinner}
-                  variant={p.variant}
-                  innerClassName="flex flex-col items-center p-6 text-center"
-                >
-                  <p className="text-sm font-bold" style={{ color: p.accent }}>
-                    <span className="mr-1.5 font-mono text-xs">{p.symbol}</span>
-                    {publicState.names[p.role]}
-                  </p>
-                  <p className="mt-2 text-4xl font-bold text-[#F3F4F6]">
-                    <CountUpNumber value={publicState.scores[p.role]} />
-                    <span className="ml-1 text-sm font-normal text-[#8B93A7]">
-                      점
-                    </span>
-                  </p>
-
-                  {publicState.stage === 'game' && (
-                    <p
-                      className={`mt-3 inline-flex items-center gap-1.5 text-xs font-semibold ${
-                        p.submitted ? 'text-[#2ECC71]' : 'text-[#8B93A7]'
-                      }`}
-                    >
-                      <Radio className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>
-                        {p.submitted ? '비밀 제출 완료' : '폰 입력 대기 중...'}
-                      </span>
-                    </p>
-                  )}
-
-                  {p.revealVal !== null && (
-                    <p className="mt-2 font-mono text-xs tabular-nums text-[#B4BCCF]">
-                      직전 라운드 공개:{' '}
-                      <strong style={{ color: p.accent }}>{p.revealVal}</strong>
-                    </p>
-                  )}
-                </BorderBeamCard>
-              );
-            })}
-          </div>
-
-          {/* Status Banner / Result Footer */}
-          <div className="border border-[#283044] bg-[#0B0D14] p-4 text-center">
-            {publicState.stage === 'result' && publicState.winnerRole ? (
-              <div className="space-y-2">
-                <div className="inline-flex items-center gap-2 text-lg font-bold text-[#D4A84B]">
-                  <Crown className="h-5 w-5" aria-hidden="true" />
-                  <span>
-                    {publicState.winnerRole === 'p1' ? 'P1 ●' : 'P2 ◆'}{' '}
-                    {publicState.names[publicState.winnerRole]} 최종 승리! (+1
-                    피스)
-                  </span>
-                </div>
-              </div>
-            ) : (
-              <>
-                <p className="text-sm font-semibold text-[#F3F4F6]">
-                  {publicState.statusBanner}
-                </p>
-                {publicState.lastActionLog && (
-                  <p className="mt-1 text-xs text-[#8B93A7]">
-                    {publicState.lastActionLog}
-                  </p>
-                )}
-              </>
-            )}
-          </div>
-          </>
           )}
         </div>
-      )}
-    </div>
+      </ArenaStage>
+    );
+  }
+
+  /* ───────────── 게임 진행 · 판 결과 ───────────── */
+  const isResult = publicState.stage === 'result';
+  const gameTitle = selectedGameDef?.title ?? '실시간 대결';
+  const turn = publicState.turn;
+  const caption = isResult ? null : publicState.lastActionLog || null;
+
+  return (
+    <ArenaStage dim={0.6}>
+      {hud(isResult ? `판 결과 · ${gameTitle}` : gameTitle, (
+        <IconButton
+          label="대기실로 돌아가기"
+          onClick={() => {
+            sound.click();
+            void roomSync.displayReturnToLobby();
+          }}
+        >
+          <ArrowLeft style={{ width: u(1.5), height: u(1.5) }} />
+        </IconButton>
+      ))}
+
+      <ChamferBox
+        border="rgba(212,168,75,0.55)"
+        bg="rgba(10,8,9,0.86)"
+        className="absolute"
+        style={{ left: u(2.5), right: u(2.5), top: u(6.8), bottom: u(9.6) }}
+        innerClassName="overflow-auto"
+        innerStyle={{ padding: `${u(1.2)} ${u(1.6)}` }}
+      >
+        {engineView && selectedGameDef ? (
+          <EngineDisplay
+            gameId={selectedGameDef.id}
+            view={engineView}
+            names={publicState.names}
+            sound={sound}
+            onAction={(a) => void roomSync.displayGameAction(a)}
+          />
+        ) : (
+          <div className="flex h-full items-center justify-center text-center" style={{ fontSize: u(1.8) }}>
+            {publicState.statusBanner}
+          </div>
+        )}
+      </ChamferBox>
+
+      <div className="absolute flex items-end justify-between" style={{ left: u(2.5), right: u(2.5), bottom: u(1.4), gap: u(1.5) }}>
+        <Nameplate
+          role="p1"
+          name={publicState.names.p1}
+          pieces={publicState.pieces.p1}
+          connected={connected.p1}
+          active={!isResult && (turn === 'p1' || turn === 'both')}
+        />
+        <div className="min-w-0 flex-1 text-center">
+          {caption && (
+            <ChamferBox small border="rgba(212,168,75,0.45)" bg="rgba(11,9,10,0.85)" className="inline-block max-w-full" innerStyle={{ padding: `${u(0.5)} ${u(2)}` }}>
+              <p className="truncate" style={{ fontSize: u(1.35) }}>{caption}</p>
+            </ChamferBox>
+          )}
+        </div>
+        <Nameplate
+          role="p2"
+          align="right"
+          name={publicState.names.p2}
+          pieces={publicState.pieces.p2}
+          connected={connected.p2}
+          active={!isResult && (turn === 'p2' || turn === 'both')}
+        />
+      </div>
+    </ArenaStage>
   );
 }

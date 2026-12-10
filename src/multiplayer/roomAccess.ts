@@ -1,8 +1,9 @@
 import {
-  get, onDisconnect, onValue, ref, runTransaction, serverTimestamp, set,
+  get, goOffline, goOnline, onDisconnect, onValue, ref, runTransaction, serverTimestamp, set,
   type Database, type Unsubscribe,
 } from 'firebase/database';
 import { generateRoomCode, isRoomSlotAvailable, roomPaths } from './protocol';
+import { onRoomResume } from './roomResume';
 import type { PlayerRole, RoomRole } from './types';
 
 export function permissionDenied(error: unknown): boolean {
@@ -77,26 +78,68 @@ export function watchConnection(
 ): Unsubscribe {
   const path = roomPaths(code);
   const presence = ref(db, path.presenceOf(role));
+  const record = (connected: boolean) => ({ name, connected, lastSeen: serverTimestamp() });
   let version = 0;
-  const watchOnline = onValue(ref(db, '.info/connected'), (snapshot) => {
-    const request = ++version;
-    onStatus(false);
-    if (snapshot.val() !== true) return;
-    const record = (connected: boolean) => ({ name, connected, lastSeen: serverTimestamp() });
-    void (async () => {
-      await onDisconnect(presence).set(record(false));
-      if (version !== request) return;
+  let connected = false;
+  let pending = false;
+  let timeout: number | undefined;
+
+  const confirmPresence = async (register: boolean) => {
+    if (!connected || pending) return;
+    pending = true;
+    const request = version;
+    try {
+      if (register) await onDisconnect(presence).set(record(false));
+      if (request !== version) return;
       await set(presence, record(true));
-      if (version === request) onStatus(true);
-    })().catch((error) => {
-      if (version === request) onDenied(error);
-    });
+      if (request === version) onStatus(true);
+    } catch (error) {
+      if (request === version) onDenied(error);
+    } finally {
+      if (request === version) {
+        pending = false;
+        window.clearTimeout(timeout);
+      }
+    }
+  };
+
+  const watchOnline = onValue(ref(db, '.info/connected'), (snapshot) => {
+    ++version;
+    window.clearTimeout(timeout);
+    pending = false;
+    connected = snapshot.val() === true;
+    onStatus(false);
+    if (connected) void confirmPresence(true);
+  });
+
+  // 새로고침 직전의 이전 소켓이 늦게 종료되어 현재 접속 표시를 덮어쓴 경우에만 복구한다.
+  const watchSelf = onValue(presence, (snapshot) => {
+    if (snapshot.val()?.connected === false) void confirmPresence(false);
+  }, onDenied);
+
+  const unbindResume = onRoomResume(() => {
+    if (!connected) {
+      goOnline(db);
+      return;
+    }
+    // 정상 연결은 유지한다. 잠들었던 소켓이 여전히 연결로 표시되면 서버의 쓰기 응답을 확인한다.
+    void confirmPresence(false);
+    window.clearTimeout(timeout);
+    timeout = window.setTimeout(() => {
+      if (!connected || !pending || document.visibilityState !== 'visible' || navigator.onLine === false) return;
+      goOffline(db);
+      goOnline(db);
+    }, 8000);
   });
   const watchClose = onValue(ref(db, path.closed), (snap) => {
     if (snap.val() === true) onDenied(new Error('TV에서 방을 닫았어요. 새 방으로 입장해 주세요.'));
   }, onDenied);
   return () => {
     ++version;
+    connected = false;
+    window.clearTimeout(timeout);
+    unbindResume();
+    watchSelf();
     watchOnline();
     watchClose();
     void onDisconnect(presence).cancel().catch(() => {});

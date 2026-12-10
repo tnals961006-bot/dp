@@ -36,7 +36,7 @@ export function Lobby({
   onOpenFinalsSetup,
 }: LobbyProps) {
   const [confirmingReset, setConfirmingReset] = useState(false);
-  const isInActiveRoom = Boolean(roomSync.roomCode && roomSync.role);
+  const isInActiveRoom = roomSync.restoring || Boolean(roomSync.roomCode && roomSync.role);
   const base = import.meta.env.BASE_URL;
 
   const p1 = players.player1.pieces;

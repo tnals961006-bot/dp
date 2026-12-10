@@ -55,8 +55,8 @@ export async function getRoomUid(): Promise<string> {
     pendingLogin = (async () => {
       await auth.authStateReady();
       return auth.currentUser?.uid ?? (await signInAnonymously(auth)).user.uid;
-    })().catch(() => {
-      throw new Error('기기 인증에 실패했어요. 인터넷 연결과 Firebase 익명 인증 설정을 확인해 주세요.');
+    })().catch((cause) => {
+      throw new Error('기기 인증에 실패했어요. 인터넷 연결과 Firebase 익명 인증 설정을 확인해 주세요.', { cause });
     }).finally(() => { pendingLogin = null; });
   }
   return pendingLogin;

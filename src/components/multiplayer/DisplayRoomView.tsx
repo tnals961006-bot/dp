@@ -210,7 +210,7 @@ export function DisplayRoomView({ roomSync, sound }: DisplayRoomViewProps) {
         ))}
 
         {/* 로고 */}
-        <div className="absolute inset-x-0 flex flex-col items-center" style={{ top: u(3.2) }}>
+        <div className="pointer-events-none absolute inset-x-0 flex flex-col items-center" style={{ top: u(3.2) }}>
           <img src={PIECE_IMG.gold} alt="" aria-hidden="true" style={{ width: u(5.2), height: u(5.2), filter: 'drop-shadow(0 0 calc(var(--u)*1.6) rgba(245,220,147,0.55))' }} />
           <h1 className="hdp-gold-text font-display font-bold" style={{ fontSize: u(4.6), lineHeight: 1.1, letterSpacing: '0.04em', filter: 'drop-shadow(0 6px 20px rgba(0,0,0,0.85))' }}>
             HOME DEVIL&apos;S PLAN

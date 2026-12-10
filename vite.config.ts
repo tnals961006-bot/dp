@@ -9,6 +9,7 @@ export default defineConfig(({ mode }) => {
   const fakeFb: Record<string, string> = mode === 'fakefb'
     ? {
         'firebase/database': path.resolve(__dirname, 'test-support/fakeFirebaseDatabase.ts'),
+        'firebase/auth': path.resolve(__dirname, 'test-support/fakeFirebaseAuth.ts'),
         'firebase/app': path.resolve(__dirname, 'test-support/fakeFirebaseApp.ts'),
       }
     : {};

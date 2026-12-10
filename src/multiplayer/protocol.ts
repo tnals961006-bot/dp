@@ -6,6 +6,7 @@ import type {
   PlayerRole,
   PrivatePlayerState,
   PublicRoomState,
+  RoomRole,
 } from './types';
 import { getEngine, MULTIPLAYER_ENGINES } from './engines';
 import { safeParse } from './engine';
@@ -13,23 +14,20 @@ import { safeParse } from './engine';
 /** 12 hours in milliseconds: active rooms within 12h are never overwritten */
 export const ROOM_TTL_MS = 12 * 60 * 60 * 1000;
 
-export const MP_SESSION_STORAGE_KEY = 'hdp_multiplayer_session_v1';
+export const MP_SESSION_STORAGE_KEY = 'hdp_multiplayer_session_v2';
 
-/**
- * Exact Firebase Realtime Database path builders enforcing strict role isolation:
- * - Never exposes `/rooms` list path.
- * - Phones (`p1`/`p2`) ONLY write `inputs/{role}` & `presence/{role}`.
- * - Phones (`p1`/`p2`) ONLY subscribe to `publicState`, `presence`, and `private/{role}`.
- * - `DISPLAY` ONLY writes `createdAt`, `hostState`, `publicState`, and `private/{p1|p2}`.
- */
+// 경로별 권한은 public/database.rules.json에서 동일하게 검사한다.
 export function roomPaths(code: string) {
   const safeCode = code.trim();
   return {
+    room: `rooms/${safeCode}`,
     createdAt: `rooms/${safeCode}/createdAt`,
+    closed: `rooms/${safeCode}/closed`,
+    seatOf: (role: RoomRole) => `rooms/${safeCode}/seats/${role}`,
     hostState: `rooms/${safeCode}/hostState`,
     publicState: `rooms/${safeCode}/publicState`,
     presenceRoot: `rooms/${safeCode}/presence`,
-    presenceOf: (role: PlayerRole) => `rooms/${safeCode}/presence/${role}`,
+    presenceOf: (role: RoomRole) => `rooms/${safeCode}/presence/${role}`,
     privateOf: (role: PlayerRole) => `rooms/${safeCode}/private/${role}`,
     privateErrorOf: (role: PlayerRole) => `rooms/${safeCode}/private/${role}/error`,
     inputOf: (role: PlayerRole) => `rooms/${safeCode}/inputs/${role}`,
@@ -665,7 +663,13 @@ export function applyEngineAction(
   if (engine.outcome(current)) return fail('이미 끝난 경기입니다.');
   const action = safeParse<unknown>(actionJson);
   if (!action || typeof action !== 'object') return fail('행동 형식이 올바르지 않습니다.');
-  const res = engine.apply(current, actor, action);
+  // 클라이언트가 형식이 맞지 않는 행동을 보내도 호스트의 입력 처리를 중단하지 않는다.
+  let res: ReturnType<typeof engine.apply>;
+  try {
+    res = engine.apply(current, actor, action);
+  } catch {
+    return fail('유효하지 않은 게임 입력입니다.');
+  }
   if ('error' in res) return fail(res.error);
   return projectEngineState(host, res.state, now, res.log ?? null);
 }

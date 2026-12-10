@@ -1,0 +1,108 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "rooms": {
+      "$code": {
+        ".write": "auth != null && $code.matches(/^[0-9][0-9][0-9][0-9]$/) && (!data.exists() || (data.child('createdAt').isNumber() && data.child('createdAt').val() + 43200000 <= now)) && newData.child('createdAt').val() === now && newData.child('seats/display').val() === auth.uid && !newData.child('seats/p1').exists() && !newData.child('seats/p2').exists() && !newData.child('presence').exists() && !newData.child('inputs').exists() && !newData.child('hostState').exists() && !newData.child('private').exists() && !newData.child('publicState').exists() && !newData.child('closed').exists()",
+        "createdAt": {
+          ".read": "auth != null && $code.matches(/^[0-9][0-9][0-9][0-9]$/)",
+          ".validate": "newData.isNumber()"
+        },
+        "closed": {
+          ".read": "auth != null && (root.child('rooms').child($code).child('seats/display').val() === auth.uid || root.child('rooms').child($code).child('seats/p1').val() === auth.uid || root.child('rooms').child($code).child('seats/p2').val() === auth.uid)",
+          ".write": "auth != null && root.child('rooms').child($code).child('seats/display').val() === auth.uid && root.child('rooms').child($code).child('createdAt').isNumber() && root.child('rooms').child($code).child('createdAt').val() + 43200000 > now && !root.child('rooms').child($code).child('closed').exists() && newData.val() === true"
+        },
+        "seats": {
+          "display": {
+            ".read": "auth != null && root.child('rooms').child($code).child('seats/display').val() === auth.uid && root.child('rooms').child($code).child('createdAt').isNumber() && root.child('rooms').child($code).child('createdAt').val() + 43200000 > now && !root.child('rooms').child($code).child('closed').exists()",
+            ".validate": "newData.isString() && newData.val().length <= 128"
+          },
+          "$role": {
+            ".read": "auth != null && ($role === 'p1' || $role === 'p2') && (!data.exists() || data.val() === auth.uid) && root.child('rooms').child($code).child('createdAt').isNumber() && root.child('rooms').child($code).child('createdAt').val() + 43200000 > now && !root.child('rooms').child($code).child('closed').exists()",
+            ".write": "auth != null && ($role === 'p1' || $role === 'p2') && newData.val() === auth.uid && root.child('rooms').child($code).child('seats/display').isString() && root.child('rooms').child($code).child('seats/display').val() !== auth.uid && (data.val() === auth.uid || (!data.exists() && root.child('rooms').child($code).child('publicState/stage').val() === 'lobby')) && newData.parent().child('p1').val() !== newData.parent().child('p2').val() && root.child('rooms').child($code).child('createdAt').isNumber() && root.child('rooms').child($code).child('createdAt').val() + 43200000 > now && !root.child('rooms').child($code).child('closed').exists()",
+            ".validate": "($role === 'p1' || $role === 'p2') && newData.isString() && newData.val().length <= 128"
+          }
+        },
+        "hostState": {
+          ".read": "auth != null && root.child('rooms').child($code).child('seats/display').val() === auth.uid && root.child('rooms').child($code).child('createdAt').isNumber() && root.child('rooms').child($code).child('createdAt').val() + 43200000 > now && !root.child('rooms').child($code).child('closed').exists()",
+          ".write": "auth != null && root.child('rooms').child($code).child('seats/display').val() === auth.uid && root.child('rooms').child($code).child('createdAt').isNumber() && root.child('rooms').child($code).child('createdAt').val() + 43200000 > now && !root.child('rooms').child($code).child('closed').exists()"
+        },
+        "publicState": {
+          ".read": "auth != null && (root.child('rooms').child($code).child('seats/display').val() === auth.uid || root.child('rooms').child($code).child('seats/p1').val() === auth.uid || root.child('rooms').child($code).child('seats/p2').val() === auth.uid) && root.child('rooms').child($code).child('createdAt').isNumber() && root.child('rooms').child($code).child('createdAt').val() + 43200000 > now && !root.child('rooms').child($code).child('closed').exists()",
+          ".write": "auth != null && root.child('rooms').child($code).child('seats/display').val() === auth.uid && root.child('rooms').child($code).child('createdAt').isNumber() && root.child('rooms').child($code).child('createdAt').val() + 43200000 > now && !root.child('rooms').child($code).child('closed').exists()"
+        },
+        "private": {
+          "$role": {
+            ".read": "auth != null && ($role === 'p1' || $role === 'p2') && (root.child('rooms').child($code).child('seats/display').val() === auth.uid || root.child('rooms').child($code).child('seats').child($role).val() === auth.uid) && root.child('rooms').child($code).child('createdAt').isNumber() && root.child('rooms').child($code).child('createdAt').val() + 43200000 > now && !root.child('rooms').child($code).child('closed').exists()",
+            ".write": "auth != null && root.child('rooms').child($code).child('seats/display').val() === auth.uid && root.child('rooms').child($code).child('createdAt').isNumber() && root.child('rooms').child($code).child('createdAt').val() + 43200000 > now && !root.child('rooms').child($code).child('closed').exists() && ($role === 'p1' || $role === 'p2')"
+          }
+        },
+        "presence": {
+          ".read": "auth != null && (root.child('rooms').child($code).child('seats/display').val() === auth.uid || root.child('rooms').child($code).child('seats/p1').val() === auth.uid || root.child('rooms').child($code).child('seats/p2').val() === auth.uid) && root.child('rooms').child($code).child('createdAt').isNumber() && root.child('rooms').child($code).child('createdAt').val() + 43200000 > now && !root.child('rooms').child($code).child('closed').exists()",
+          "$role": {
+            ".write": "auth != null && root.child('rooms').child($code).child('seats').child($role).val() === auth.uid && newData.exists() && root.child('rooms').child($code).child('createdAt').isNumber() && root.child('rooms').child($code).child('createdAt').val() + 43200000 > now && !root.child('rooms').child($code).child('closed').exists()",
+            ".validate": "newData.hasChildren(['name','connected','lastSeen'])",
+            "name": {
+              ".validate": "newData.isString() && newData.val().length <= 12"
+            },
+            "connected": {
+              ".validate": "newData.isBoolean()"
+            },
+            "lastSeen": {
+              ".validate": "newData.isNumber()"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "inputs": {
+          "$role": {
+            ".read": "auth != null && root.child('rooms').child($code).child('seats/display').val() === auth.uid && root.child('rooms').child($code).child('createdAt').isNumber() && root.child('rooms').child($code).child('createdAt').val() + 43200000 > now && !root.child('rooms').child($code).child('closed').exists() && ($role === 'p1' || $role === 'p2')",
+            ".write": "auth != null && ($role === 'p1' || $role === 'p2') && root.child('rooms').child($code).child('seats').child($role).val() === auth.uid && newData.exists() && root.child('rooms').child($code).child('presence').child($role).child('connected').val() === true && root.child('rooms').child($code).child('presence/display/connected').val() === true && root.child('rooms').child($code).child('createdAt').isNumber() && root.child('rooms').child($code).child('createdAt').val() + 43200000 > now && !root.child('rooms').child($code).child('closed').exists()",
+            ".validate": "newData.hasChildren(['inputId','type','sessionId','round','ts']) && newData.child('sessionId').val() === root.child('rooms').child($code).child('publicState/sessionId').val() && (newData.child('type').val() !== 'GAME_ACTION' || newData.child('payload/actionJson').isString())",
+            "inputId": {
+              ".validate": "newData.isString() && newData.val().length <= 96"
+            },
+            "type": {
+              ".validate": "newData.isString() && newData.val().matches(/^(SELECT_GAME|READY_TOGGLE|RETURN_LOBBY|GAME_ACTION|SUBMIT_SECRET_VALUE)$/)"
+            },
+            "sessionId": {
+              ".validate": "newData.isNumber()"
+            },
+            "round": {
+              ".validate": "newData.isNumber()"
+            },
+            "ts": {
+              ".validate": "newData.isNumber()"
+            },
+            "payload": {
+              "actionJson": {
+                ".validate": "newData.isString() && newData.val().length <= 8192"
+              },
+              "ready": {
+                ".validate": "newData.isBoolean()"
+              },
+              "gameId": {
+                ".validate": "newData.isString() && newData.val().length <= 36"
+              },
+              "value": {
+                ".validate": "newData.isNumber()"
+              },
+              "$other": {
+                ".validate": false
+              }
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    }
+  }
+}

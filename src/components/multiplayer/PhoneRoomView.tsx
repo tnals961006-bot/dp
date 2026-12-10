@@ -119,14 +119,14 @@ export function PhoneRoomView({ role, roomSync, sound }: PhoneRoomViewProps) {
       <div className="hdp-goldline" style={isP1 ? undefined : { background: 'linear-gradient(160deg,#DCEBFA 0%,#7FA9D6 35%,#2C4E78 100%)' }}>
         <div
           className="flex items-center justify-between gap-3 bg-gradient-to-b from-[#1E1912] to-[#0E0B09] px-3.5 py-2.5"
-          style={{ boxShadow: privateState?.canAct && publicState?.stage === 'game' ? `inset 0 0 0 1px ${textHex}, 0 0 18px ${textHex}55` : 'inset 0 1px 0 rgba(255,240,200,0.2)' }}
+          style={{ boxShadow: !roomSync.paused && privateState?.canAct && publicState?.stage === 'game' ? `inset 0 0 0 1px ${textHex}, 0 0 18px ${textHex}55` : 'inset 0 1px 0 rgba(255,240,200,0.2)' }}
         >
           <div className="flex min-w-0 items-center gap-2.5">
             <img src={`${import.meta.env.BASE_URL}piece-${isP1 ? 'gold' : 'blue'}-3d.webp`} alt="" aria-hidden="true" className="h-9 w-9 shrink-0" />
             <div className="min-w-0">
               <p className="text-[11px]" style={{ color: textHex }}>
                 {isP1 ? '플레이어 1' : '플레이어 2'} · 방 <span className="font-display tabular-nums">{roomCode}</span>
-                {privateState?.canAct && publicState?.stage === 'game' ? ' · 내 차례' : ''}
+                {!roomSync.paused && privateState?.canAct && publicState?.stage === 'game' ? ' · 내 차례' : ''}
               </p>
               <p className="truncate font-kr-display text-lg font-black text-[#F6EEDC]">{publicState?.names[role] ?? presence[role]?.name ?? (isP1 ? '플레이어 1' : '플레이어 2')}</p>
             </div>
@@ -211,16 +211,23 @@ export function PhoneRoomView({ role, roomSync, sound }: PhoneRoomViewProps) {
         enginePublic &&
         publicState.selectedGame ? (
         <div className="flex flex-1 flex-col gap-3">
-          <EnginePhone
-            key={publicState.sessionId}
-            gameId={publicState.selectedGame}
-            role={role}
-            view={enginePrivate}
-            publicView={enginePublic}
-            names={publicState.names}
-            sound={sound}
-            send={sendEngineAction}
-          />
+          {roomSync.paused && (
+            <p role="status" className="border border-[#D9BE7E]/40 bg-[#171411] p-4 text-center text-sm text-[#F5DC93]">
+              연결을 기다리고 있어요. TV와 두 사람이 다시 연결되면 이어서 진행해요.
+            </p>
+          )}
+          <div inert={roomSync.paused} className={roomSync.paused ? 'opacity-40' : 'contents'}>
+            <EnginePhone
+              key={publicState.sessionId}
+              gameId={publicState.selectedGame}
+              role={role}
+              view={enginePrivate}
+              publicView={enginePublic}
+              names={publicState.names}
+              sound={sound}
+              send={sendEngineAction}
+            />
+          </div>
         </div>
       ) : publicState.stage === 'game' ? (
         <div className="flex flex-1 flex-col justify-between gap-4 border border-[#283044] bg-[#141824] p-5">
@@ -352,7 +359,7 @@ export function PhoneRoomView({ role, roomSync, sound }: PhoneRoomViewProps) {
           </p>
         </BorderBeamCard>
       )}
-      {publicState && canReturnToLobby(publicState) && (
+      {publicState && !roomSync.paused && canReturnToLobby(publicState) && (
         <button
           type="button"
           className="mb-4 min-h-[54px] w-full border bg-[#171411] font-kr-display text-lg font-black"

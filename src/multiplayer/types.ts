@@ -15,6 +15,7 @@ export interface PresenceRecord {
 }
 
 export interface RoomPresenceMap {
+  display?: PresenceRecord | null;
   p1?: PresenceRecord | null;
   p2?: PresenceRecord | null;
 }
@@ -93,6 +94,8 @@ export interface HostAuthoritativeState {
 }
 
 export interface SavedRoomSession {
+  uid: string;
+  createdAt: number;
   roomCode: string;
   role: RoomRole;
   playerName: string;

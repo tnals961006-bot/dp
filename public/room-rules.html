@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>2인 대전 · Firebase 규칙 복사</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;background:#100e0d;color:#f6eedc;font:16px/1.6 system-ui,sans-serif;word-break:keep-all}
+    main{max-width:640px;margin:auto;padding:36px 20px}h1{font-size:26px;margin:5px 0 14px}
+    small{color:#d9be7e;font-weight:bold;letter-spacing:.08em}p{margin:0 0 18px;color:#ded5c5}
+    button,a{display:block;width:100%;border:1px solid #d9be7e;padding:13px 8px;font:inherit;font-weight:700;text-align:center;color:#eac46d;text-decoration:none}
+    button{background:linear-gradient(#f1daad,#c89b3c);color:#15100b;cursor:pointer}button:disabled{opacity:.5}
+    output{display:block;min-height:42px;padding:8px 0;font-size:14px;color:#f5dc93}textarea{width:100%;min-height:170px;margin-top:18px;background:#181614;color:#f6eedc;border:1px solid #483a25;padding:12px;font:16px/1.45 monospace;resize:vertical}
+    section{border-top:1px solid #56462b;margin-top:26px;padding-top:15px}strong{color:#fff2d0}
+  </style>
+</head>
+<body>
+  <main>
+    <small>HOME DEVIL’S PLAN · 관리자용</small>
+    <h1>2인 대전 방 규칙 적용</h1>
+    <p>게임 전용 데이터베이스 <strong>home-devils-plan</strong>에서만 사용하세요. 적용하면 이전 버전의 방은 닫히고, 다른 경로의 접근도 차단됩니다. 진행 중인 경기를 마친 후 기존 규칙을 따로 보관하세요.</p>
+    <button id="copy" type="button" disabled>1. 규칙 전체 복사</button>
+    <output id="status" aria-live="polite">규칙을 준비하고 있어요.</output>
+    <a href="https://console.firebase.google.com/project/home-devils-plan/database/home-devils-plan-default-rtdb/rules" target="_blank" rel="noopener">2. Firebase 규칙 열기 ↗</a>
+    <section>
+      <p><strong>3. 규칙 탭</strong>에서 기존 내용을 모두 선택한 뒤 붙여넣고 <strong>게시</strong>를 누르세요. 데이터 탭은 수정하지 마세요.</p>
+      <p>이 페이지에서 복사하는 것만으로는 게시되지 않아요. 게시한 뒤에는 TV와 두 폰에서 게임을 새로고침하고 새 방을 만드세요.</p>
+      <details><summary>규칙 원문 보기</summary><textarea id="rules" readonly aria-label="Realtime Database 보안 규칙" spellcheck="false"></textarea></details>
+    </section>
+  </main>
+  <script>
+    const field = document.getElementById('rules');
+    const statusLine = document.getElementById('status');
+    const copy = document.getElementById('copy');
+    fetch('./database.rules.json', {cache:'no-store'}).then(async response => {
+      if (!response.ok) throw new Error();
+      const value = await response.text();
+      if (!JSON.parse(value).rules.rooms.$code.seats) throw new Error();
+      field.value = value;
+      copy.disabled = false;
+      statusLine.textContent = '복사 후 Firebase에서 게시해 주세요.';
+    }).catch(() => { statusLine.textContent = '규칙을 불러오지 못했어요. 새로고침해 주세요.'; });
+    copy.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(field.value);
+        statusLine.textContent = '복사했어요. 아래에서 규칙 탭을 열어 주세요.';
+      } catch {
+        document.querySelector('details').open = true;
+        field.focus();
+        field.select();
+        field.setSelectionRange(0, field.value.length);
+        statusLine.textContent = '아래 선택된 규칙 전체를 직접 복사해 주세요.';
+      }
+    };
+  </script>
+</body>
+</html>

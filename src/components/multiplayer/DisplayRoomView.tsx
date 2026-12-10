@@ -387,6 +387,12 @@ export function DisplayRoomView({ roomSync, sound }: DisplayRoomViewProps) {
         innerClassName="overflow-auto"
         innerStyle={{ padding: `${u(1.2)} ${u(1.6)}` }}
       >
+        {roomSync.paused && (
+          <div role="status" className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-[#0B0907]/90 text-center">
+            <strong className="font-kr-display text-[#F5DC93]" style={{ fontSize: u(2.8) }}>잠시 멈춤</strong>
+            <span className="text-[#E9DDBF]" style={{ fontSize: u(1.6) }}>같은 브라우저로 다시 연결하면 이어서 진행해요.</span>
+          </div>
+        )}
         {engineView && selectedGameDef ? (
           <EngineDisplay
             gameId={selectedGameDef.id}

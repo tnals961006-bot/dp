@@ -3,10 +3,10 @@ import type { EnginePhoneProps } from '../../../multiplayer/views';
 import { P_STYLE } from '../../../multiplayer/views';
 import type { PlayerRole } from '../../../multiplayer/types';
 import { HoldToConfirmButton } from '../../../components/common/HoldToConfirmButton';
-import { TUBE_SPECS } from '../logic';
+import { TUBE_SPECS, publicTubeSpec } from '../logic';
 import { TubeVisual } from '../TubeVisual';
 import { SetupPhase } from '../SetupPhase';
-import type { GradPhase } from './engine';
+import type { BlackDuel, GradPhase } from './engine';
 
 interface GradPrivateView {
   role: PlayerRole;
@@ -30,10 +30,10 @@ export function GradationPhone({ role, view, publicView, names, sound, send }: E
     round: number;
     totalRounds: number;
     mover: PlayerRole | null;
-    firstPick: { role: PlayerRole; slot: number; value: number | null } | null;
+    firstPick: { role: PlayerRole; slot?: number; colorKey?: string; value: number | null } | null;
     scores: { p1: number; p2: number };
     history: { round: number; winner: PlayerRole | null }[];
-    sd: { round: number; values: { p1: number | null; p2: number | null } | null };
+    sd: { round: number; duel?: BlackDuel; submitted: Record<PlayerRole, boolean>; values: { p1: number | null; p2: number | null } | null };
     winner: PlayerRole | null;
   } | null;
   const [selected, setSelected] = useState<number | null>(null);
@@ -62,9 +62,12 @@ export function GradationPhone({ role, view, publicView, names, sound, send }: E
     );
   }
 
+  const duel = pub.sd.duel;
+  const hiding = duel?.hider === role;
+  const canChoose = !duel || hiding || pub.sd.submitted[duel.hider];
   const myTurn = pub.mover === role;
   const isSecond = pub.phase === 'turn-second' && myTurn;
-  const oppFirst = isSecond && pub.firstPick?.role === opp ? TUBE_SPECS[pub.firstPick.slot] : null;
+  const oppFirst = isSecond && pub.firstPick?.role === opp ? publicTubeSpec(pub.firstPick) : null;
   const lastRecord = pub.history[pub.history.length - 1];
 
   return (
@@ -85,10 +88,19 @@ export function GradationPhone({ role, view, publicView, names, sound, send }: E
             (myTurn ? `${pub.round}라운드 · 낼 통을 고르세요` : `${pub.round}라운드 · 상대가 고르는 중…`)}
           {pub.phase === 'round-reveal' &&
             (lastRecord?.winner === role ? '이번 라운드 승리!' : lastRecord?.winner ? '이번 라운드 패배' : '무승부')}
-          {pub.phase === 'tie-decision' && '동점! 서든데스로 승부를 가립니다'}
-          {pub.phase === 'sd-commit' &&
-            (me.sdSubmitted === null ? `서든데스 ${pub.sd.round}차전 · 0~9 비밀 숫자` : '제출 완료! 상대를 기다리는 중…')}
-          {pub.phase === 'sd-reveal' && `서든데스 공개: 나 ${pub.sd.values?.[role]} vs 상대 ${pub.sd.values?.[opp]}`}
+          {pub.phase === 'tie-decision' && (duel
+            ? `동점! ${names[duel.hider]} 님이 검정 통을 숨깁니다. 상대가 맞히면 상대 승리!`
+            : '동점! 서든데스로 승부를 가립니다')}
+          {pub.phase === 'sd-commit' && (
+            me.sdSubmitted !== null ? '선택 완료! 상대를 기다리는 중…'
+            : !duel ? `서든데스 ${pub.sd.round}차전 · 0~9 비밀 숫자`
+            : hiding ? '검정 통 하나를 숨기세요. 상대가 틀리면 승리합니다.'
+            : canChoose ? '상대가 숨긴 숫자는 무엇일까요? 맞히면 승리합니다.'
+            : '상대가 검정 통을 고르고 있어요.'
+          )}
+          {pub.phase === 'sd-reveal' && (duel
+            ? `숨긴 숫자 ${pub.sd.values?.[duel.hider]} · 예상 ${pub.sd.values?.[hiding ? opp : role]}`
+            : `서든데스 공개 · 나 ${pub.sd.values?.[role]} vs 상대 ${pub.sd.values?.[opp]}`)}
           {pub.phase === 'finished' && (pub.winner === role ? '최종 승리!' : '경기 종료 · 다음엔 꼭!')}
         </p>
         {oppFirst && (
@@ -159,10 +171,10 @@ export function GradationPhone({ role, view, publicView, names, sound, send }: E
       )}
 
       {/* 서든데스 숫자 */}
-      {pub.phase === 'sd-commit' && me.sdSubmitted === null && (
+      {pub.phase === 'sd-commit' && me.sdSubmitted === null && canChoose && (
         <Panel>
-          <div className="grid grid-cols-5 gap-2">
-            {Array.from({ length: 10 }, (_, d) => (
+          <div className={duel ? 'grid grid-cols-2 gap-2' : 'grid grid-cols-5 gap-2'}>
+            {(duel?.choices ?? Array.from({ length: 10 }, (_, d) => d)).map((d) => (
               <button
                 key={d}
                 type="button"

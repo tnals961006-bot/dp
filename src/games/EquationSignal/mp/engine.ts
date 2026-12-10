@@ -1,5 +1,5 @@
 import type { MultiplayerGameEngine } from '../../../multiplayer/engine';
-import { otherRole } from '../../../multiplayer/engine';
+import { otherRole, pendingTurn } from '../../../multiplayer/engine';
 import type { PlayerRole } from '../../../multiplayer/types';
 import { computeKeypadStates, evaluateGuess, validateEquation } from '../logic';
 import type { GuessEntry } from '../types';
@@ -114,7 +114,7 @@ export const equationEngine: MultiplayerGameEngine<EQState, EQAction> = {
           ? `${names.p1} 정답! ${names.p2}의 마지막 기회`
           : `${names[s.turn]}이(가) 폰에서 상대 수식을 추리하는 중`;
       case 'draw':
-        return '무승부! 공용 화면에서 다시 시작할 수 있습니다';
+        return '무승부! 폰에서 다음 경기를 고를 수 있습니다';
       case 'finished':
         return s.winner ? `${names[s.winner]} 승리!` : '경기 종료';
     }
@@ -125,7 +125,7 @@ export const equationEngine: MultiplayerGameEngine<EQState, EQAction> = {
   },
 
   turn(s) {
-    if (s.phase === 'setup') return 'both';
+    if (s.phase === 'setup') return pendingTurn(s.secrets.p1 !== null, s.secrets.p2 !== null);
     if (s.phase === 'playing') return s.turn;
     return null;
   },

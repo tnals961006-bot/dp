@@ -21,6 +21,8 @@ import {
   isRoomSlotAvailable,
   isValidRoomCode,
   roomPaths,
+  roomLobby,
+  restoreEngineViews,
   validatePlayerInput,
   startEngineGame,
   applyEngineAction,
@@ -80,17 +82,14 @@ async function writeDisplaySnapshots(
   state: HostAuthoritativeState,
   includeCreatedAt = false
 ): Promise<void> {
-  const paths = roomPaths(code);
-  const writes: Promise<void>[] = [
-    set(ref(db, paths.hostState), state),
-    set(ref(db, paths.publicState), state.publicSnapshot),
-    set(ref(db, paths.privateOf('p1')), state.privateSnapshots.p1),
-    set(ref(db, paths.privateOf('p2')), state.privateSnapshots.p2),
-  ];
-  if (includeCreatedAt) {
-    writes.unshift(set(ref(db, paths.createdAt), state.createdAt));
-  }
-  await Promise.all(writes);
+  // 공용 화면과 두 폰이 서로 다른 경기 상태로 저장되지 않도록 한 번에 갱신한다.
+  await update(ref(db, `rooms/${code}`), {
+    ...(includeCreatedAt ? { createdAt: state.createdAt } : {}),
+    hostState: state,
+    publicState: state.publicSnapshot,
+    'private/p1': state.privateSnapshots.p1,
+    'private/p2': state.privateSnapshots.p2,
+  });
 }
 
 export interface UseRoomSyncResult {
@@ -186,7 +185,11 @@ export function useRoomSync(): UseRoomSyncResult {
           (p1Name && p1Name !== currentHost.publicSnapshot.names.p1) ||
           (p2Name && p2Name !== currentHost.publicSnapshot.names.p2);
 
-        if (nameChanged) {
+        // 대기 중 나간 사람의 준비 상태로 다음 사람이 곧바로 경기에 들어가지 않게 한다.
+        const ready = currentHost.secretData?.ready as Record<PlayerRole, boolean> | undefined;
+        const resetReady = currentHost.stage === 'lobby' && ready &&
+          ((ready.p1 && !nextPresence.p1?.connected) || (ready.p2 && !nextPresence.p2?.connected));
+        if (nameChanged || resetReady) {
           const updatedHost: HostAuthoritativeState = {
             ...currentHost,
             publicSnapshot: {
@@ -198,6 +201,14 @@ export function useRoomSync(): UseRoomSyncResult {
               updatedAt: Date.now(),
             },
           };
+          if (resetReady) {
+            const connectedReady = {
+              p1: ready.p1 && Boolean(nextPresence.p1?.connected),
+              p2: ready.p2 && Boolean(nextPresence.p2?.connected),
+            };
+            updatedHost.secretData = { ...currentHost.secretData, ready: connectedReady };
+            updatedHost.publicSnapshot.gamePublic = { ready: connectedReady };
+          }
           hostStateRef.current = updatedHost;
           setHostState(updatedHost);
           setPublicState(updatedHost.publicSnapshot);
@@ -476,12 +487,14 @@ export function useRoomSync(): UseRoomSyncResult {
         if (saved.role === 'display') {
           // DISPLAY recovers full ongoing game & secret state from `/rooms/{code}/hostState`
           const hostSnap = await get(ref(db, paths.hostState));
-          const recoveredHost = hostSnap.val() as HostAuthoritativeState | null;
-          if (!recoveredHost) {
+          const savedHost = hostSnap.val() as HostAuthoritativeState | null;
+          if (!savedHost) {
             writeSavedSession(null);
             setStatus('idle');
             return;
           }
+          const recoveredHost = restoreEngineViews(savedHost);
+          if (recoveredHost !== savedHost) await writeDisplaySnapshots(db, saved.roomCode, recoveredHost);
           hostStateRef.current = recoveredHost;
           setHostState(recoveredHost);
           setPublicState(recoveredHost.publicSnapshot);
@@ -522,6 +535,7 @@ export function useRoomSync(): UseRoomSyncResult {
 
       const msg: PlayerInputMessage = {
         inputId: createUniqueInputId(role),
+        sessionId: publicState?.sessionId ?? 0,
         type,
         payload,
         round: explicitRound ?? publicState?.round ?? 0,
@@ -544,7 +558,7 @@ export function useRoomSync(): UseRoomSyncResult {
         return false;
       }
     },
-    [publicState?.round, role, roomCode]
+    [publicState?.round, publicState?.sessionId, role, roomCode]
   );
 
   const displaySelectGame = useCallback(
@@ -553,15 +567,8 @@ export function useRoomSync(): UseRoomSyncResult {
       const db = getRealtimeDb();
       if (!db) return;
 
-      const nextHost: HostAuthoritativeState = {
-        ...hostStateRef.current,
-        selectedGame: gameId,
-        publicSnapshot: {
-          ...hostStateRef.current.publicSnapshot,
-          selectedGame: gameId,
-          updatedAt: Date.now(),
-        },
-      };
+      if (hostStateRef.current.stage !== 'lobby') return;
+      const nextHost = roomLobby(hostStateRef.current, gameId);
       hostStateRef.current = nextHost;
       setHostState(nextHost);
       setPublicState(nextHost.publicSnapshot);
@@ -573,7 +580,7 @@ export function useRoomSync(): UseRoomSyncResult {
   const displayStartSelectedGame = useCallback(async () => {
     if (role !== 'display' || !roomCode || !hostStateRef.current) return;
     const current = hostStateRef.current;
-    if (!current.selectedGame) return;
+    if (current.stage !== 'lobby' || !current.selectedGame) return;
     const db = getRealtimeDb();
     if (!db) return;
 
@@ -673,53 +680,7 @@ export function useRoomSync(): UseRoomSyncResult {
     const db = getRealtimeDb();
     if (!db) return;
 
-    const now = Date.now();
-    const nextHost: HostAuthoritativeState = {
-      ...current,
-      stage: 'lobby',
-      round: 0,
-      phase: 'waiting-players',
-      turn: null,
-      secretData: {
-        ready: { p1: false, p2: false },
-      },
-      publicSnapshot: {
-        ...current.publicSnapshot,
-        stage: 'lobby',
-        round: 0,
-        phase: 'waiting-players',
-        turn: null,
-        scores: { p1: 0, p2: 0 },
-        winnerRole: null,
-        statusBanner: '다음 게임을 선택하고 시작해 주세요.',
-        lastActionLog: '로비로 돌아왔습니다.',
-        gamePublic: { ready: { p1: false, p2: false } },
-        updatedAt: now,
-      },
-      privateSnapshots: {
-        p1: {
-          canAct: true,
-          prompt: '공용 화면(DISPLAY)에서 다음 게임을 선택할 때까지 대기해 주세요.',
-          allowedActions: ['READY_TOGGLE', 'UPDATE_NAME'],
-          numericBounds: null,
-          secretLabel: null,
-          secretValue: null,
-          error: null,
-          updatedAt: now,
-        },
-        p2: {
-          canAct: true,
-          prompt: '공용 화면(DISPLAY)에서 다음 게임을 선택할 때까지 대기해 주세요.',
-          allowedActions: ['READY_TOGGLE', 'UPDATE_NAME'],
-          numericBounds: null,
-          secretLabel: null,
-          secretValue: null,
-          error: null,
-          updatedAt: now,
-        },
-      },
-    };
-
+    const nextHost = roomLobby(current, current.selectedGame);
     hostStateRef.current = nextHost;
     setHostState(nextHost);
     setPublicState(nextHost.publicSnapshot);

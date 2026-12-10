@@ -29,28 +29,21 @@ export const TARGET_MAX = 12;
 export function createShuffledDeck(
   rng: () => number = Math.random
 ): DeckCard[] {
-  const cards: DeckCard[] = [];
-  let seq = 0;
+  const values: number[] = [];
   for (const entry of DECK_CONFIG) {
-    for (let i = 0; i < entry.count; i += 1) {
-      seq += 1;
-      cards.push({
-        id: `c-${entry.value}-${seq}`,
-        value: entry.value,
-        faceUp: false,
-      });
-    }
+    for (let i = 0; i < entry.count; i += 1) values.push(entry.value);
   }
 
   // Fisher-Yates shuffle
-  for (let i = cards.length - 1; i > 0; i -= 1) {
+  for (let i = values.length - 1; i > 0; i -= 1) {
     const j = Math.floor(rng() * (i + 1));
-    const tmp = cards[i];
-    cards[i] = cards[j];
-    cards[j] = tmp;
+    const tmp = values[i];
+    values[i] = values[j];
+    values[j] = tmp;
   }
 
-  return cards;
+  // 같은 숫자끼리 묶인 셔플 전 순번도 패를 드러내므로 섞은 뒤에 ID를 붙인다.
+  return values.map((value, index) => ({ id: `c-${index}`, value, faceUp: false }));
 }
 
 export function rollTargetNumber(rng: () => number = Math.random): number {

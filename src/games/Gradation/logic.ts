@@ -11,6 +11,11 @@ export const MAX_TOTAL_SUM = 30;
 export const MAX_DUPLICATE_COUNT = 2;
 export const DIGITS: readonly number[] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 
+// 이전 버전에서 저장한 화면에는 색상 대신 slot만 있을 수 있다.
+export function publicTubeSpec(pick: { colorKey?: string; slot?: number }): TubeSlotSpec {
+  return TUBE_SPECS.find((spec) => spec.colorKey === pick.colorKey) ?? TUBE_SPECS[pick.slot ?? 0];
+}
+
 export const TUBE_SPECS: readonly TubeSlotSpec[] = [
   {
     index: 0,

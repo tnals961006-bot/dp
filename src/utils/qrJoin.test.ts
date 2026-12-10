@@ -3,7 +3,15 @@ import assert from 'node:assert/strict';
 import { buildRoomJoinUrl, parseRoomJoinQuery } from './qrJoin';
 
 describe('QR auto-join URL helpers', () => {
-  it('builds exact StandbyME QR URLs for p1 and p2 roles', () => {
+  it('uses one role-free URL for both phones on GitHub Pages', () => {
+    const link = buildRoomJoinUrl('https://devils.example.com', '/dp/', ' 4829 ');
+    assert.equal(link, 'https://devils.example.com/dp/?room=4829');
+    assert.deepEqual(parseRoomJoinQuery(new URL(link).search), { roomCode: '4829' });
+    assert.equal(parseRoomJoinQuery('?room=12'), null);
+    assert.equal(parseRoomJoinQuery('?room=4829&role='), null);
+  });
+
+  it('supports older StandbyME QR URLs with explicit roles', () => {
     assert.equal(
       buildRoomJoinUrl('https://devils.example.com', '/', '4829', 'p1'),
       'https://devils.example.com/?room=4829&role=p1'

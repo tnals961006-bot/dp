@@ -3,28 +3,24 @@ import type { PlayerRole } from '../multiplayer/types';
 
 export interface ParsedRoomJoinQuery {
   roomCode: string;
-  role: PlayerRole;
+  /** 이전 버전 TV에서 만든 QR에만 있는 자리 힌트. */
+  role?: PlayerRole;
 }
 
-/**
- * Builds the StandbyME QR code URL for direct P1/P2 phone auto-join:
- * `${origin}${pathname}?room=${roomCode}&role=${role}`
- */
+/** TV는 두 사람이 함께 찍는 방 링크 하나를 계속 표시한다. */
 export function buildRoomJoinUrl(
   origin: string,
   pathname: string,
   roomCode: string,
-  role: PlayerRole
+  role?: PlayerRole
 ): string {
   const cleanCode = roomCode.trim();
   const basePath = pathname || '/';
-  return `${origin}${basePath}?room=${encodeURIComponent(cleanCode)}&role=${role}`;
+  const url = `${origin}${basePath}?room=${encodeURIComponent(cleanCode)}`;
+  return role ? `${url}&role=${role}` : url;
 }
 
-/**
- * Parses `?room=XXXX&role=p1|p2` from URL search string.
- * Returns null if room code is not a valid 4-digit code or role is invalid.
- */
+/** 예전 QR도 계속 받되, 잘못된 자리 지정은 자동 입장으로 해석하지 않는다. */
 export function parseRoomJoinQuery(search: string): ParsedRoomJoinQuery | null {
   if (!search || !search.includes('room=')) return null;
   const params = new URLSearchParams(search);
@@ -32,6 +28,7 @@ export function parseRoomJoinQuery(search: string): ParsedRoomJoinQuery | null {
   const rawRole = params.get('role')?.trim().toLowerCase() ?? '';
 
   if (!isValidRoomCode(rawRoom)) return null;
+  if (!params.has('role')) return { roomCode: rawRoom };
   if (rawRole !== 'p1' && rawRole !== 'p2') return null;
 
   return {

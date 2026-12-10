@@ -34,13 +34,40 @@ export async function claimRoom(db: Database, uid: string) {
   throw new Error('사용 가능한 방을 찾지 못했습니다. 잠시 후 다시 시도해 주세요.');
 }
 
-export async function claimSeat(db: Database, code: string, role: PlayerRole, uid: string) {
+/** 자리 정보는 소유자에게만 보인다. 이미 찬 자리는 읽기 자체가 거부될 수도 있다. */
+export async function tryClaimSeat(db: Database, code: string, role: PlayerRole, uid: string) {
   const seat = ref(db, roomPaths(code).seatOf(role));
-  const result = await runTransaction(seat, (owner) => {
-    if (owner !== null && owner !== uid) return;
-    return uid;
-  }, { applyLocally: false });
-  if (!result.committed) throw new Error('이미 다른 기기가 사용 중인 자리예요.');
+  try {
+    const result = await runTransaction(seat, (owner) => {
+      if (owner !== null && owner !== uid) return;
+      return uid;
+    }, { applyLocally: false });
+    return result.committed;
+  } catch (error) {
+    if (permissionDenied(error)) return false;
+    throw error;
+  }
+}
+
+export type PlayerJoinRequest =
+  | { role: PlayerRole; name: string }
+  | { role: 'auto'; preferred?: PlayerRole; names: Record<PlayerRole, string> };
+
+/** QR만 다른 자리에 재시도한다. 두 폰이 같은 QR을 찍어도 서버가 승인한 자리로 이름까지 확정한다. */
+export async function assignSeat(
+  request: PlayerJoinRequest,
+  tryClaim: (role: PlayerRole) => Promise<boolean>,
+) {
+  if (request.role !== 'auto') {
+    if (await tryClaim(request.role)) return { role: request.role, name: request.name };
+    throw new Error('이미 사용 중인 자리이거나 입장이 끝난 방이에요. 기존 자리는 처음 입장한 브라우저에서 열어 주세요.');
+  }
+  const first = request.preferred ?? 'p1';
+  const order: PlayerRole[] = [first, first === 'p1' ? 'p2' : 'p1'];
+  for (const role of order) {
+    if (await tryClaim(role)) return { role, name: request.names[role] };
+  }
+  throw new Error('입장할 수 있는 빈자리가 없어요. 재접속하려면 처음 입장한 브라우저에서 열어 주세요.');
 }
 
 // 접속 표시는 좌석 소유권과 별개다. 끊어질 때마다 서버에 등록한 작업은 소진된다.

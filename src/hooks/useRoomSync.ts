@@ -10,7 +10,10 @@ import {
   type Unsubscribe,
 } from 'firebase/database';
 import { getRealtimeDb, getRoomUid, isFirebaseConfigured } from '../config/firebase';
-import { claimRoom, claimSeat, permissionDenied, watchConnection } from '../multiplayer/roomAccess';
+import {
+  assignSeat, claimRoom, permissionDenied, tryClaimSeat, watchConnection,
+  type PlayerJoinRequest,
+} from '../multiplayer/roomAccess';
 import { parseRoomJoinQuery } from '../utils/qrJoin';
 import type { GameId } from '../games/types';
 import {
@@ -119,8 +122,7 @@ export interface UseRoomSyncResult {
   /** Phone (p1 / p2) actions */
   joinRoomAsPlayer: (
     code: string,
-    role: PlayerRole,
-    playerName: string
+    request: PlayerJoinRequest
   ) => Promise<boolean>;
   sendInput: (
     type: string,
@@ -407,8 +409,7 @@ export function useRoomSync(): UseRoomSyncResult {
   const joinRoomAsPlayer = useCallback(
     async (
       rawCode: string,
-      playerRole: PlayerRole,
-      playerName: string,
+      request: PlayerJoinRequest,
       saved?: SavedRoomSession
     ): Promise<boolean> => {
       const code = rawCode.trim();
@@ -438,18 +439,22 @@ export function useRoomSync(): UseRoomSyncResult {
             (saved && (saved.createdAt !== createdAt || saved.uid !== uid))) {
           throw new Error('방이 없거나 만료됐어요. TV의 최신 QR을 확인해 주세요.');
         }
-        const safeName = playerName.trim().slice(0, 12) ||
-          (playerRole === 'p1' ? '플레이어 1' : '플레이어 2');
-        if (saved) {
-          // 재접속은 새 자리를 선점하지 않는다.
-          if ((await get(ref(db, paths.seatOf(playerRole)))).val() !== uid) {
+        // 같은 폰에서 QR을 다시 찍으면 연결이 끊겼던 본인 자리와 닉네임을 복원한다.
+        const previous = saved ?? (request.role === 'auto' ? readSavedSession() : null);
+        let seat: { role: PlayerRole; name: string };
+        if (previous && previous.roomCode === code && previous.createdAt === createdAt &&
+            previous.uid === uid && previous.role !== 'display') {
+          if ((await get(ref(db, paths.seatOf(previous.role)))).val() !== uid) {
             throw new Error('저장된 자리가 만료됐어요. 다시 입장해 주세요.');
           }
+          seat = { role: previous.role, name: previous.playerName };
         } else {
-          await claimSeat(db, code, playerRole, uid);
+          seat = await assignSeat(request, (role) => tryClaimSeat(db, code, role, uid));
         }
-        attachPhoneListeners(db, code, playerRole);
-        connect(db, { roomCode: code, createdAt, uid, role: playerRole, playerName: safeName });
+        const safeName = seat.name.trim().slice(0, 12) ||
+          (seat.role === 'p1' ? '플레이어 1' : '플레이어 2');
+        attachPhoneListeners(db, code, seat.role);
+        connect(db, { roomCode: code, createdAt, uid, role: seat.role, playerName: safeName });
         return true;
       } catch (err) {
         if (saved) writeSavedSession(null);
@@ -480,7 +485,7 @@ export function useRoomSync(): UseRoomSyncResult {
       setStatus('connecting');
       try {
         if (saved.role !== 'display') {
-          await joinRoomAsPlayer(saved.roomCode, saved.role, saved.playerName, saved);
+          await joinRoomAsPlayer(saved.roomCode, { role: saved.role, name: saved.playerName }, saved);
           return;
         }
         const uid = await getRoomUid();

@@ -12,6 +12,7 @@ import {
 import { GAMES_REGISTRY, getGameById } from '../../games/registry';
 import type { SoundEffects } from '../../games/types';
 import type { UseRoomSyncResult } from '../../hooks/useRoomSync';
+import { useWakeLock } from '../../hooks/useWakeLock';
 import type { PlayerRole } from '../../multiplayer/types';
 import { vibrateTurnArrival } from '../../utils/haptics';
 import { BorderBeamCard } from '../common/BorderBeamCard';
@@ -32,6 +33,7 @@ interface PhoneRoomViewProps {
 }
 
 export function PhoneRoomView({ role, roomSync, sound }: PhoneRoomViewProps) {
+  useWakeLock(true);
   const [selectedValue, setSelectedValue] = useState<number>(5);
   const { roomCode, publicState, privateState, presence, toastError } = roomSync;
   const enginePublic = safeParse<unknown>(publicState?.gameViewJson);

@@ -134,6 +134,8 @@ export type Unsubscribe = () => void;
 export function getDatabase(): Database {
   return { __fake: true };
 }
+export function goOffline() {}
+export function goOnline() {}
 export function ref(_db: Database, path: string) {
   return { path };
 }

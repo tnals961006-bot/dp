@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   get,
+  goOnline,
   onValue,
   ref,
   serverTimestamp,
@@ -14,10 +15,10 @@ import {
   assignSeat, claimRoom, permissionDenied, tryClaimSeat, watchConnection,
   type PlayerJoinRequest,
 } from '../multiplayer/roomAccess';
-import { parseRoomJoinQuery } from '../utils/qrJoin';
+import { writeSavedSession } from '../multiplayer/roomSession';
+import { isConnectionError, onRoomResume } from '../multiplayer/roomResume';
 import type { GameId } from '../games/types';
 import {
-  MP_SESSION_STORAGE_KEY,
   applyValidatedInput,
   createInitialHostState,
   createUniqueInputId,
@@ -42,46 +43,6 @@ import type {
   SavedRoomSession,
 } from '../multiplayer/types';
 
-function readSavedSession(): SavedRoomSession | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    const raw = window.localStorage.getItem(MP_SESSION_STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<SavedRoomSession>;
-    if (
-      typeof parsed.uid === 'string' &&
-      typeof parsed.createdAt === 'number' &&
-      typeof parsed.roomCode === 'string' &&
-      isValidRoomCode(parsed.roomCode) &&
-      (parsed.role === 'display' || parsed.role === 'p1' || parsed.role === 'p2')
-    ) {
-      return {
-        uid: parsed.uid,
-        createdAt: parsed.createdAt,
-        roomCode: parsed.roomCode,
-        role: parsed.role,
-        playerName: typeof parsed.playerName === 'string' ? parsed.playerName : '',
-      };
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-function writeSavedSession(session: SavedRoomSession | null): void {
-  if (typeof window === 'undefined') return;
-  try {
-    if (!session) {
-      window.localStorage.removeItem(MP_SESSION_STORAGE_KEY);
-    } else {
-      window.localStorage.setItem(MP_SESSION_STORAGE_KEY, JSON.stringify(session));
-    }
-  } catch {
-    // Ignore storage quota / private-mode restrictions
-  }
-}
-
 /** Writes ONLY DISPLAY-authorized paths (never touches inputs or presence) */
 async function writeDisplaySnapshots(
   db: Database,
@@ -100,6 +61,7 @@ async function writeDisplaySnapshots(
 export interface UseRoomSyncResult {
   isConfigured: boolean;
   paused: boolean;
+  restoring: boolean;
   roomCode: string | null;
   role: RoomRole | null;
   status: 'idle' | 'connecting' | 'connected' | 'error';
@@ -134,7 +96,8 @@ export interface UseRoomSyncResult {
   leaveRoom: () => Promise<void>;
 }
 
-export function useRoomSync(): UseRoomSyncResult {
+export function useRoomSync(initialSession: SavedRoomSession | null): UseRoomSyncResult {
+  const [restoring, setRestoring] = useState(initialSession);
   const [roomCode, setRoomCode] = useState<string | null>(null);
   const [role, setRole] = useState<RoomRole | null>(null);
   const [status, setStatus] = useState<
@@ -158,7 +121,7 @@ export function useRoomSync(): UseRoomSyncResult {
   const unsubsRef = useRef<Unsubscribe[]>([]);
   const hostStateRef = useRef<HostAuthoritativeState | null>(null);
   const lastSeenErrorIdRef = useRef<string | null>(null);
-  const autoRejoinTriedRef = useRef<boolean>(false);
+  const activeSession = useRef<SavedRoomSession | null>(null);
 
   const clearSubscriptions = useCallback(() => {
     for (const unsub of unsubsRef.current) {
@@ -173,7 +136,9 @@ export function useRoomSync(): UseRoomSyncResult {
 
   const stopSession = useCallback((error?: unknown) => {
     roomActive.current = false;
+    activeSession.current = null;
     clearSubscriptions();
+    setRestoring(null);
     writeSavedSession(null);
     hostStateRef.current = null;
     presenceRef.current = {};
@@ -193,11 +158,23 @@ export function useRoomSync(): UseRoomSyncResult {
   }, [clearSubscriptions]);
 
   const onRoomError = useCallback((error: unknown) => {
-    if (roomActive.current) stopSession(error);
-  }, [stopSession]);
+    if (!roomActive.current) return;
+    if (activeSession.current && isConnectionError(error) && !permissionDenied(error)) {
+      // 연결 실패만으로 저장된 자리와 URL을 지우지 않는다.
+      roomActive.current = false;
+      clearSubscriptions();
+      onlineRef.current = false;
+      setOnline(false);
+      setRestoring(activeSession.current);
+      return;
+    }
+    stopSession(error);
+  }, [clearSubscriptions, stopSession]);
 
   const connect = useCallback((db: Database, session: SavedRoomSession) => {
     roomActive.current = true;
+    activeSession.current = session;
+    setRestoring(null);
     const { roomCode: code, role, playerName } = session;
     writeSavedSession(session);
     setRoomCode(code);
@@ -409,8 +386,7 @@ export function useRoomSync(): UseRoomSyncResult {
   const joinRoomAsPlayer = useCallback(
     async (
       rawCode: string,
-      request: PlayerJoinRequest,
-      saved?: SavedRoomSession
+      request: PlayerJoinRequest
     ): Promise<boolean> => {
       const code = rawCode.trim();
       if (!isValidRoomCode(code)) {
@@ -435,29 +411,16 @@ export function useRoomSync(): UseRoomSyncResult {
         const uid = await getRoomUid();
         const paths = roomPaths(code);
         const createdAt = (await get(ref(db, paths.createdAt))).val();
-        if (isRoomSlotAvailable(createdAt, Date.now()) ||
-            (saved && (saved.createdAt !== createdAt || saved.uid !== uid))) {
+        if (isRoomSlotAvailable(createdAt)) {
           throw new Error('방이 없거나 만료됐어요. TV의 최신 QR을 확인해 주세요.');
         }
-        // 같은 폰에서 QR을 다시 찍으면 연결이 끊겼던 본인 자리와 닉네임을 복원한다.
-        const previous = saved ?? (request.role === 'auto' ? readSavedSession() : null);
-        let seat: { role: PlayerRole; name: string };
-        if (previous && previous.roomCode === code && previous.createdAt === createdAt &&
-            previous.uid === uid && previous.role !== 'display') {
-          if ((await get(ref(db, paths.seatOf(previous.role)))).val() !== uid) {
-            throw new Error('저장된 자리가 만료됐어요. 다시 입장해 주세요.');
-          }
-          seat = { role: previous.role, name: previous.playerName };
-        } else {
-          seat = await assignSeat(request, (role) => tryClaimSeat(db, code, role, uid));
-        }
+        const seat = await assignSeat(request, (role) => tryClaimSeat(db, code, role, uid));
         const safeName = seat.name.trim().slice(0, 12) ||
           (seat.role === 'p1' ? '플레이어 1' : '플레이어 2');
         attachPhoneListeners(db, code, seat.role);
         connect(db, { roomCode: code, createdAt, uid, role: seat.role, playerName: safeName });
         return true;
       } catch (err) {
-        if (saved) writeSavedSession(null);
         setStatus('error');
         setConnectionError(permissionDenied(err)
           ? '이미 사용 중인 자리이거나 입장이 끝난 방이에요. 기존 자리는 처음 입장한 브라우저에서 열어 주세요.'
@@ -468,56 +431,82 @@ export function useRoomSync(): UseRoomSyncResult {
     [attachPhoneListeners, connect]
   );
 
-  // Automatic refresh recovery from localStorage for DISPLAY, p1, and p2
+  // TV와 두 폰 모두 같은 복구 경로를 사용한다. 복구 중에는 빈자리를 새로 선점하지 않는다.
   useEffect(() => {
-    if (!isFirebaseConfigured || autoRejoinTriedRef.current) return;
-    autoRejoinTriedRef.current = true;
-
-    // 명시적으로 새 QR을 스캔한 경우 이전 방 자동 복구와 경쟁하지 않는다.
-    if (parseRoomJoinQuery(window.location.search)) return;
-    const saved = readSavedSession();
-    if (!saved) return;
-
+    if (!restoring) return;
+    const saved = restoring;
     const db = getRealtimeDb();
-    if (!db) return;
+    if (!db) {
+      stopSession(new Error('멀티플레이 설정을 확인해 주세요.'));
+      return;
+    }
+
+    let cancelled = false;
+    let running = false;
+    let retries = 0;
+    let timer: number | undefined;
+    const paths = roomPaths(saved.roomCode);
+    const invalidSeat = () => stopSession(new Error('이 방이나 자리가 만료됐어요. TV의 최신 QR을 확인해 주세요.'));
 
     const recover = async () => {
+      if (cancelled || running) return;
+      window.clearTimeout(timer);
+      if (isRoomSlotAvailable(saved.createdAt)) return invalidSeat();
+      if (navigator.onLine === false) {
+        setConnectionError('인터넷에 다시 연결되면 원래 자리로 돌아가요.');
+        return;
+      }
+      running = true;
       setStatus('connecting');
+      setConnectionError(null);
       try {
-        if (saved.role !== 'display') {
-          await joinRoomAsPlayer(saved.roomCode, { role: saved.role, name: saved.playerName }, saved);
-          return;
-        }
         const uid = await getRoomUid();
-        const paths = roomPaths(saved.roomCode);
-        const createdAt = (await get(ref(db, paths.createdAt))).val();
-        if (saved.uid !== uid || createdAt !== saved.createdAt || isRoomSlotAvailable(createdAt) ||
-            (await get(ref(db, paths.seatOf('display')))).val() !== uid) {
-          stopSession();
-          return;
+        if (cancelled) return;
+        if (uid !== saved.uid) return invalidSeat();
+
+        // 방 전체 또는 상대 패를 읽지 않고 생성 시각과 본인 자리만 대조한다.
+        const [created, owner] = await Promise.all([
+          get(ref(db, paths.createdAt)),
+          get(ref(db, paths.seatOf(saved.role))),
+        ]);
+        if (cancelled) return;
+        if (created.val() !== saved.createdAt || owner.val() !== uid) return invalidSeat();
+
+        if (saved.role === 'display') {
+          const savedHost = (await get(ref(db, paths.hostState))).val() as HostAuthoritativeState | null;
+          if (cancelled) return;
+          if (!savedHost || savedHost.createdAt !== saved.createdAt) return invalidSeat();
+          const host = restoreEngineViews(savedHost);
+          if (host !== savedHost) await writeDisplaySnapshots(db, saved.roomCode, host);
+          if (cancelled) return;
+          hostStateRef.current = host;
+          setHostState(host);
+          setPublicState(host.publicSnapshot);
+          attachDisplayListeners(db, saved.roomCode);
+        } else {
+          attachPhoneListeners(db, saved.roomCode, saved.role);
         }
-        // DISPLAY recovers full ongoing game & secret state from `/rooms/{code}/hostState`
-        const hostSnap = await get(ref(db, paths.hostState));
-        const savedHost = hostSnap.val() as HostAuthoritativeState | null;
-        if (!savedHost) {
-          writeSavedSession(null);
-          setStatus('idle');
-          return;
-        }
-        const recoveredHost = restoreEngineViews(savedHost);
-        if (recoveredHost !== savedHost) await writeDisplaySnapshots(db, saved.roomCode, recoveredHost);
-        hostStateRef.current = recoveredHost;
-        setHostState(recoveredHost);
-        setPublicState(recoveredHost.publicSnapshot);
-        attachDisplayListeners(db, saved.roomCode);
         connect(db, saved);
-      } catch (err) {
-        stopSession(err);
+      } catch (error) {
+        if (cancelled) return;
+        if (permissionDenied(error) || !isConnectionError(error)) return stopSession(error);
+        setConnectionError('연결이 잠시 끊겼어요. 원래 자리로 다시 연결하고 있어요.');
+        timer = window.setTimeout(recover, Math.min(1000 * 2 ** retries++, 15000));
+      } finally {
+        running = false;
       }
     };
-
+    const unbind = onRoomResume(() => {
+      goOnline(db);
+      void recover();
+    });
     void recover();
-  }, [attachDisplayListeners, joinRoomAsPlayer, connect, stopSession]);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      unbind();
+    };
+  }, [restoring, attachPhoneListeners, attachDisplayListeners, connect, stopSession]);
 
   // Cleanup subscriptions on unmount
   useEffect(() => {
@@ -720,6 +709,7 @@ export function useRoomSync(): UseRoomSyncResult {
 
   return {
     paused,
+    restoring: Boolean(restoring),
     displayGameAction,
     sendGameAction,
     isConfigured: isFirebaseConfigured,

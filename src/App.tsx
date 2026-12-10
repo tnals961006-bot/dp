@@ -9,10 +9,7 @@ import { useLocalStorage } from './hooks/useLocalStorage';
 import { useSound } from './hooks/useSound';
 import { useRoomSync } from './hooks/useRoomSync';
 import type { ConnectionMode } from './multiplayer/types';
-import {
-  parseRoomJoinQuery,
-  type ParsedRoomJoinQuery,
-} from './utils/qrJoin';
+import { initialRoomEntry } from './multiplayer/roomSession';
 import { getGameById } from './games/registry';
 import type {
   GameId,
@@ -58,13 +55,13 @@ export default function App() {
     playerId: 'player1',
   });
 
+  const [entry] = useState(initialRoomEntry);
   const [connectionMode, setConnectionMode] =
-    useState<ConnectionMode>('local');
-  const [initialQrJoin, setInitialQrJoin] =
-    useState<ParsedRoomJoinQuery | null>(null);
+    useState<ConnectionMode>(entry.saved || entry.qr ? 'multiplayer' : 'local');
+  const [initialQrJoin, setInitialQrJoin] = useState(entry.qr);
   const qrHandledRef = useRef<boolean>(false);
 
-  const roomSync = useRoomSync();
+  const roomSync = useRoomSync(entry.saved);
   // In 3-device multiplayer, play synthesized audio ONLY on DISPLAY (phones stay silent)
   const sound = useSound({
     enabled: roomSync.role !== 'p1' && roomSync.role !== 'p2',
@@ -73,12 +70,9 @@ export default function App() {
   // TV의 공용 QR로 입장할 때는 실제 자리 배정 후 해당 이름을 사용한다.
   useEffect(() => {
     if (qrHandledRef.current || typeof window === 'undefined') return;
-    const parsed = parseRoomJoinQuery(window.location.search);
+    const parsed = initialQrJoin;
     if (!parsed) return;
     qrHandledRef.current = true;
-
-    setInitialQrJoin(parsed);
-    setConnectionMode('multiplayer');
 
     void roomSync.joinRoomAsPlayer(parsed.roomCode, {
       role: 'auto',
@@ -87,14 +81,7 @@ export default function App() {
     }).then((joined) => {
       if (joined) setInitialQrJoin(null);
     });
-
-    // Clean address bar query cleanly after capturing room & role
-    try {
-      window.history.replaceState({}, '', window.location.pathname);
-    } catch {
-      // Ignore history API restrictions in sandboxed iframes
-    }
-  }, [players.player1.name, players.player2.name, roomSync]);
+  }, [initialQrJoin, players.player1.name, players.player2.name, roomSync]);
 
   // Auto-open multiplayer view when an active room session recovers after refresh
   useEffect(() => {

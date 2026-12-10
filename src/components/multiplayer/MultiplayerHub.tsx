@@ -35,6 +35,20 @@ export function MultiplayerHub({
     setJoinRole(initialQrJoin.role ?? 'p1');
   }, [initialQrJoin]);
 
+  if (roomSync.restoring) {
+    return (
+      <section className="flex flex-1 flex-col items-center justify-center gap-5 text-center">
+        <p role="status" className="font-kr-display text-lg text-[#F3E3B8]">
+          {roomSync.connectionError ?? '기존 방에 다시 연결하고 있어요…'}
+        </p>
+        <button type="button" className="min-h-11 border border-white/20 px-5 text-sm text-[#CFC6B4]"
+          onClick={() => void roomSync.leaveRoom()}>
+          복귀 취소
+        </button>
+      </section>
+    );
+  }
+
   // Active room view routing (auto-restored on refresh via localStorage)
   if (roomSync.roomCode && roomSync.role === 'display') {
     return <DisplayRoomView roomSync={roomSync} sound={sound} />;
@@ -104,7 +118,7 @@ export function MultiplayerHub({
           </div>
           <ul className="divide-y divide-white/10 text-sm text-[#CFC6B4]">
             <li className="py-3">TV에 무대와 QR이 떠요. 폰으로 찍으면 빈 자리로 바로 들어와요</li>
-            <li className="py-3">게임 중에는 TV 화면이 꺼지지 않아요</li>
+            <li className="py-3">지원 기기에서는 TV와 폰의 화면을 켜 둬요</li>
             <li className="py-3">새로고침해도 하던 게임이 이어져요</li>
           </ul>
           <button

@@ -56,34 +56,32 @@ export function GameShell({
   };
 
   return (
-    <div className="flex min-h-dvh flex-col text-[#F3F4F6]">
+    <div className="flex min-h-dvh flex-col text-[#F6EEDC]">
       {/* Fixed Game Top HUD Bar */}
-      <header className="sticky top-0 z-30 border-b border-[#283044] bg-[#141824]/95 backdrop-blur-sm">
+      <header className="sticky top-0 z-30 border-b border-[#D4A84B]/25 bg-[#0B0D14]/95 shadow-[inset_0_-1px_0_rgba(255,240,200,0.06)] backdrop-blur-sm">
         <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           {/* Left: Game Identity */}
           <div className="flex min-w-0 items-center gap-3">
             <GameEmblem gameId={game.id} className="h-10 w-10 shrink-0" />
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h1 className="truncate text-base font-bold text-[#F3F4F6] sm:text-lg">
+                <h1 className="font-kr-display truncate text-base font-bold text-[#F6EEDC] sm:text-lg">
                   {game.title}
                 </h1>
                 <span className="hidden font-display text-xs tracking-[0.16em] text-[#8B93A7] sm:inline">
                   {game.englishTitle}
                 </span>
               </div>
-              <div className="flex items-center gap-2 text-xs text-[#8B93A7]">
-                <span className="truncate text-[#D4A84B]">
-                  P1 ● {players.player1.name}
-                </span>
-                <span className="font-mono tabular-nums text-[#D4A84B]">
+              <div className="mt-0.5 flex min-w-0 items-center gap-1.5 font-sans text-xs">
+                <img src={`${import.meta.env.BASE_URL}piece-gold-3d.webp`} alt="" aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                <span className="hidden truncate text-[#EAC46D] sm:inline">{players.player1.name}</span>
+                <span className="font-display font-bold tabular-nums text-[#EAC46D]" aria-label={`${players.player1.name} 피스 ${players.player1.pieces}개`}>
                   {players.player1.pieces}
                 </span>
-                <span aria-hidden="true">·</span>
-                <span className="truncate text-[#93B5D6]">
-                  P2 ◆ {players.player2.name}
-                </span>
-                <span className="font-mono tabular-nums text-[#93B5D6]">
+                <span aria-hidden="true" className="px-0.5 text-[#4A5268]">·</span>
+                <img src={`${import.meta.env.BASE_URL}piece-blue-3d.webp`} alt="" aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                <span className="hidden truncate text-[#93B5D6] sm:inline">{players.player2.name}</span>
+                <span className="font-display font-bold tabular-nums text-[#93B5D6]" aria-label={`${players.player2.name} 피스 ${players.player2.pieces}개`}>
                   {players.player2.pieces}
                 </span>
               </div>
@@ -97,12 +95,12 @@ export function GameShell({
               onClick={() => sound.toggleMute()}
               aria-label={sound.isMuted ? '효과음 켜기' : '효과음 끄기'}
               title={sound.isMuted ? '효과음 켜기' : '효과음 끄기'}
-              className="flex h-10 w-10 items-center justify-center border border-[#2A2F3D] bg-[#0B0D12] text-[#B4BCCF] transition-colors hover:border-[#D4AF37] hover:text-[#F3F4F6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]"
+              className="flex h-10 w-10 items-center justify-center border border-[#2C344A] bg-[#10131D] text-[#B4BCCF] transition-colors hover:border-[#D4A84B] hover:text-[#F3F4F6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A84B]"
             >
               {sound.isMuted ? (
                 <VolumeX className="h-4 w-4" aria-hidden="true" />
               ) : (
-                <Volume2 className="h-4 w-4 text-[#D4AF37]" aria-hidden="true" />
+                <Volume2 className="h-4 w-4 text-[#D4A84B]" aria-hidden="true" />
               )}
             </button>
 
@@ -112,9 +110,9 @@ export function GameShell({
                 sound.playClick();
                 onOpenRules();
               }}
-              className="inline-flex h-10 items-center gap-1.5 border border-[#2A2F3D] bg-[#0B0D12] px-2.5 text-xs font-semibold text-[#F3F4F6] transition-colors hover:border-[#D4AF37] hover:text-[#D4AF37] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37] sm:px-3.5 sm:text-sm whitespace-nowrap shrink-0"
+              className="inline-flex h-10 items-center gap-1.5 border border-[#2C344A] bg-[#10131D] px-2.5 text-xs font-semibold text-[#F3F4F6] transition-colors hover:border-[#D4A84B] hover:text-[#EAC46D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A84B] sm:px-3.5 sm:text-sm whitespace-nowrap shrink-0"
             >
-              <HelpCircle className="h-4 w-4 shrink-0 text-[#D4AF37]" aria-hidden="true" />
+              <HelpCircle className="h-4 w-4 shrink-0 text-[#D4A84B]" aria-hidden="true" />
               <span>규칙</span>
             </button>
 
@@ -123,7 +121,7 @@ export function GameShell({
                 <button
                   type="button"
                   onClick={handleLobbyClick}
-                  className="inline-flex h-10 items-center gap-1 bg-[#C0392B] px-2.5 text-xs font-bold text-white transition-colors hover:bg-[#D64536] sm:px-3 whitespace-nowrap shrink-0"
+                  className="inline-flex h-10 items-center gap-1 bg-[#D13838] px-2.5 text-xs font-bold text-white transition-colors hover:brightness-110 sm:px-3 whitespace-nowrap shrink-0"
                 >
                   결승 중단
                 </button>
@@ -133,7 +131,7 @@ export function GameShell({
                     sound.playClick();
                     setConfirmingExit(false);
                   }}
-                  className="inline-flex h-10 items-center border border-[#2A2F3D] bg-[#0B0D12] px-2.5 text-xs text-[#B4BCCF] hover:text-[#F3F4F6] whitespace-nowrap shrink-0"
+                  className="inline-flex h-10 items-center border border-[#2C344A] bg-[#10131D] px-2.5 text-xs text-[#B4BCCF] hover:text-[#F3F4F6] whitespace-nowrap shrink-0"
                 >
                   취소
                 </button>
@@ -142,7 +140,7 @@ export function GameShell({
               <button
                 type="button"
                 onClick={handleLobbyClick}
-                className="inline-flex h-10 items-center gap-1.5 border border-[#2A2F3D] bg-[#0B0D12] px-2.5 text-xs font-semibold text-[#F3F4F6] transition-colors hover:border-[#D4AF37] hover:text-[#D4AF37] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37] sm:px-3.5 sm:text-sm whitespace-nowrap shrink-0"
+                className="inline-flex h-10 items-center gap-1.5 border border-[#2C344A] bg-[#10131D] px-2.5 text-xs font-semibold text-[#F3F4F6] transition-colors hover:border-[#D4A84B] hover:text-[#EAC46D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A84B] sm:px-3.5 sm:text-sm whitespace-nowrap shrink-0"
               >
                 <Home className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>로비로</span>
@@ -153,11 +151,11 @@ export function GameShell({
 
         {/* Finals Best-of-3 Series Progress Strip */}
         {tournament?.active && (
-          <div className="border-t border-[#2A2F3D] bg-[#0B0D12]">
+          <div className="border-t border-[#2C344A] bg-[#10131D]">
             <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-2 text-xs sm:px-6">
               <div className="flex items-center gap-2">
-                <Trophy className="h-3.5 w-3.5 shrink-0 text-[#D4AF37]" aria-hidden="true" />
-                <span className="font-semibold text-[#D4AF37]">
+                <Trophy className="h-3.5 w-3.5 shrink-0 text-[#D4A84B]" aria-hidden="true" />
+                <span className="font-semibold text-[#D4A84B]">
                   결승전 {tournament.currentRoundIndex + 1} / {tournament.selectedGames.length}차전
                 </span>
                 <span aria-hidden="true" className="text-[#4A5268]">
@@ -186,16 +184,16 @@ export function GameShell({
                 </div>
               </div>
 
-              <div className="flex items-center gap-3 font-mono tabular-nums">
+              <div className="flex items-center gap-3 font-sans tabular-nums">
                 <span className="text-[#D4A84B]">
-                  P1 ● {players.player1.name} {tournament.wins.player1}
+                  ● {players.player1.name} <b className="font-display">{tournament.wins.player1}</b>
                 </span>
                 <span className="text-[#6B7280]">:</span>
                 <span className="text-[#93B5D6]">
-                  {tournament.wins.player2} P2 ◆ {players.player2.name}
+                  <b className="font-display">{tournament.wins.player2}</b> ◆ {players.player2.name}
                 </span>
                 <span className="hidden sm:inline-flex">
-                  <PieceBadge count={3} variant="emerald" size="sm" showSign />
+                  <PieceBadge count={3} variant="gold" size="sm" showSign />
                 </span>
               </div>
             </div>
@@ -208,8 +206,8 @@ export function GameShell({
         <Suspense
           fallback={
             <div className="flex flex-1 items-center justify-center py-24" role="status">
-              <span className="font-display text-sm tracking-[0.3em] text-[#D4A84B] animate-pulse">
-                LOADING
+              <span className="font-sans text-sm text-[#D4A84B] animate-pulse">
+                불러오는 중
               </span>
             </div>
           }

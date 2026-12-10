@@ -324,7 +324,7 @@ export function SecretSetupPhase({
               <span>
                 연산 우선순위: 거듭제곱(^) → 곱셈·나눗셈(×, ÷) → 덧셈·뺄셈(+, -)
               </span>
-              <span className="font-display text-sm font-bold tabular-nums text-[#F6EEDC]">
+              <span className="shrink-0 whitespace-nowrap pl-2 font-display text-sm font-bold tabular-nums text-[#F6EEDC]">
                 {input.length} / {EQUATION_LENGTH}
               </span>
             </div>

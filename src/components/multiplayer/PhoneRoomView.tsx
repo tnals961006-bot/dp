@@ -56,9 +56,9 @@ export function PhoneRoomView({ role, roomSync, sound }: PhoneRoomViewProps) {
   }, [privateState?.canAct, publicState?.round, publicState?.stage]);
 
   const isP1 = role === 'p1';
-  const accent = isP1 ? '#D4A84B' : '#6B8CAE';
+  const accent = isP1 ? '#D4A84B' : '#5DA2E8';
   const textHex = isP1 ? '#D9BE7E' : '#9DC2E8';
-  const roleSymbol = isP1 ? 'P1 ●' : 'P2 ◆';
+  const roleSymbol = isP1 ? '●' : '◆';
   const beamVariant = isP1 ? 'gold' : 'steel';
 
   const selectedGameDef = publicState?.selectedGame
@@ -291,9 +291,9 @@ export function PhoneRoomView({ role, roomSync, sound }: PhoneRoomViewProps) {
               <span>비밀 선택 ({selectedValue}) 확정 전송</span>
             </HoldToConfirmButton>
           ) : (
-            <div className="flex min-h-[56px] items-center justify-center gap-2 border border-dashed border-[#2ECC71]/50 bg-[#0B0D14] px-4 py-4 text-center text-sm font-bold text-[#2ECC71]">
+            <div className="flex min-h-[56px] items-center justify-center gap-2 border border-dashed bg-[#0B0D14] px-4 py-4 text-center text-sm font-bold" style={{ borderColor: accent, color: textHex }}>
               <Tv className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>확정 잠금 · 스탠바이미를 보세요 👀</span>
+              <span>확정 잠금 · TV 화면을 보세요</span>
             </div>
           )}
         </div>
@@ -306,7 +306,7 @@ export function PhoneRoomView({ role, roomSync, sound }: PhoneRoomViewProps) {
           <Crown
             className="h-9 w-9"
             style={{
-              color: publicState.winnerRole === role ? '#2ECC71' : '#C0392B',
+              color: publicState.winnerRole === role ? textHex : '#D13838',
             }}
             aria-hidden="true"
           />

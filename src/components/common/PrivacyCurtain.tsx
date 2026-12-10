@@ -21,11 +21,11 @@ export function PrivacyCurtain({
 
   const isPlayer1 = player.id === 'player1';
   const accentColor = isPlayer1 ? '#D4A84B' : '#93B5D6';
-  const borderColor = isPlayer1 ? '#D4A84B' : '#6B8CAE';
-  const roleSymbol = isPlayer1 ? 'P1 ●' : 'P2 ◆';
+  const borderColor = isPlayer1 ? '#D4A84B' : '#5DA2E8';
+  const roleSymbol = isPlayer1 ? '●' : '◆';
   const buttonClasses = isPlayer1
-    ? 'bg-[#D4A84B] text-[#0B0D14] hover:bg-[#EAC46D] focus-visible:ring-[#D4A84B]'
-    : 'bg-[#6B8CAE] text-[#0B0D14] hover:bg-[#8BAAC8] focus-visible:ring-[#6B8CAE]';
+    ? 'bg-gradient-to-b from-[#EAC46D] to-[#C89B3C] text-[#0B0D14] hover:brightness-105 focus-visible:ring-[#D4A84B]'
+    : 'bg-gradient-to-b from-[#93B5D6] to-[#5DA2E8] text-[#0B0D14] hover:brightness-105 focus-visible:ring-[#93B5D6]';
 
   return (
     <div
@@ -53,15 +53,15 @@ export function PrivacyCurtain({
         </div>
 
         <p
-          className="font-mono text-xs font-bold tracking-[0.22em]"
+          className="font-sans text-xs font-bold"
           style={{ color: accentColor }}
         >
-          {roleSymbol} · PASS AND PLAY
+          {roleSymbol} 기기를 넘겨 주세요
         </p>
 
         <h2
           id="privacy-curtain-title"
-          className="mt-4 text-balance text-2xl font-bold leading-snug text-[#F3F4F6] sm:text-3xl"
+          className="font-kr-display mt-4 text-balance text-2xl font-bold leading-snug text-[#F6EEDC] sm:text-3xl"
         >
           <span style={{ color: accentColor }}>{player.name}</span>의 차례입니다.
         </h2>

@@ -69,7 +69,7 @@ export function FinalsSetupModal({
           <div>
             <div className="flex items-center gap-2 text-xs font-medium text-[#D4AF37]">
               <Trophy className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span className="font-display tracking-[0.2em]">FINALS · BEST OF 3</span>
+              <span className="font-sans font-semibold">결승전 · 3판 2선승</span>
             </div>
             <h2
               id="finals-modal-title"
@@ -179,7 +179,7 @@ export function FinalsSetupModal({
             </div>
             <PieceBadge
               count={TOURNAMENT_BONUS_PIECES}
-              variant="emerald"
+              variant="gold"
               size="sm"
               showSign
               label={`최종 우승 보너스 +${TOURNAMENT_BONUS_PIECES} 피스`}

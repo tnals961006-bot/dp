@@ -34,9 +34,9 @@ export function GameResultModal({
 
   const winner = players[result.winnerId];
   const isP1Winner = winner.id === 'player1';
-  const winnerAccent = isP1Winner ? '#D4A84B' : '#6B8CAE';
-  const winnerTextHex = isP1Winner ? '#D4A84B' : '#93B5D6';
-  const winnerSymbol = isP1Winner ? 'P1 ●' : 'P2 ◆';
+  const winnerAccent = isP1Winner ? '#D4A84B' : '#5DA2E8';
+  const winnerTextHex = isP1Winner ? '#EAC46D' : '#93B5D6';
+  const winnerSymbol = isP1Winner ? '●' : '◆';
 
   return (
     <div
@@ -69,20 +69,20 @@ export function GameResultModal({
               />
             </div>
 
-            <p className="mt-4 font-display text-xs tracking-[0.24em] text-[#8B93A7]">
+            <p className="mt-4 font-sans text-xs font-semibold text-[#EAC46D]">
               {result.isTournamentFinished
-                ? 'FINALS CHAMPION'
+                ? '결승전 최종 결과'
                 : result.isTournamentMatch
-                  ? `FINALS MATCH ${result.tournamentRoundNumber ?? 1} / 3`
-                  : 'MATCH RESULT'}
+                  ? `결승전 ${result.tournamentRoundNumber ?? 1}판 / 3판`
+                  : '경기 결과'}
             </p>
 
             <h2
               id="game-result-title"
-              className="mt-2 text-balance text-2xl font-bold text-[#F3F4F6] sm:text-3xl"
+              className="font-kr-display mt-2 text-balance text-2xl font-bold text-[#F6EEDC] sm:text-3xl"
             >
               <span
-                className="mr-1.5 font-mono text-base align-middle"
+                className="mr-1.5 text-base align-middle"
                 style={{ color: winnerTextHex }}
               >
                 {winnerSymbol}
@@ -104,14 +104,14 @@ export function GameResultModal({
               <div className="mt-1.5">
                 <PieceBadge
                   count={result.piecesAwarded + result.tournamentBonusPieces}
-                  variant="emerald"
+                  variant="gold"
                   size="md"
                   showSign
                   label={`획득 피스 +${result.piecesAwarded + result.tournamentBonusPieces}`}
                 />
               </div>
               {result.tournamentBonusPieces > 0 && (
-                <span className="mt-1 font-mono text-xs font-medium tabular-nums text-[#D4A84B]">
+                <span className="mt-1 font-sans text-xs font-medium tabular-nums text-[#EAC46D]">
                   승리 +{result.piecesAwarded} · 결승 우승 보너스 +
                   {result.tournamentBonusPieces}
                 </span>
@@ -148,7 +148,7 @@ export function GameResultModal({
                 </div>
               )}
               <span className="mt-1 text-xs text-[#8B93A7]">
-                P1 ● {players.player1.name} · P2 ◆ {players.player2.name}
+                ● {players.player1.name} · ◆ {players.player2.name}
               </span>
             </div>
           </div>

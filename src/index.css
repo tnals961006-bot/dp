@@ -196,3 +196,32 @@
 @media (prefers-reduced-motion: reduce) {
   .hdp-breathe, .hdp-join, .hdp-dot { animation: none; }
 }
+
+/* ───────── 카운트다운 · 판 결과 · 피스 이동 ───────── */
+@keyframes hdp-count-pop {
+  0% { transform: scale(1.9); opacity: 0; }
+  35% { transform: scale(1); opacity: 1; }
+  80% { transform: scale(0.96); opacity: 1; }
+  100% { transform: scale(0.9); opacity: 0; }
+}
+.hdp-count-pop { animation: hdp-count-pop 0.8s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes hdp-flash { 0% { opacity: 0; } 25% { opacity: 0.85; } 100% { opacity: 0; } }
+.hdp-flash { animation: hdp-flash 0.7s ease-out both; }
+@keyframes hdp-title-in {
+  0% { transform: scale(1.35); opacity: 0; filter: blur(6px); }
+  100% { transform: scale(1); opacity: 1; filter: blur(0); }
+}
+.hdp-title-in { animation: hdp-title-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes hdp-fade-up { 0% { transform: translateY(12px); opacity: 0; } 100% { transform: none; opacity: 1; } }
+.hdp-fade-up { animation: hdp-fade-up 0.5s ease-out both; }
+@keyframes hdp-fly {
+  0% { transform: translate(-50%, -50%) translate(0, 0) scale(1.7); }
+  55% { transform: translate(-50%, -50%) translate(var(--mx), var(--my)) scale(1.15); }
+  100% { transform: translate(-50%, -50%) translate(var(--tx), var(--ty)) scale(0.4); }
+}
+.hdp-fly { animation: hdp-fly 1.05s cubic-bezier(0.45, 0, 0.3, 1) both; }
+@keyframes hdp-land { 0% { transform: scale(1); } 40% { transform: scale(1.08); } 100% { transform: scale(1); } }
+.hdp-land { animation: hdp-land 0.45s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .hdp-count-pop, .hdp-flash, .hdp-title-in, .hdp-fade-up, .hdp-fly, .hdp-land { animation-duration: 0.01s; }
+}

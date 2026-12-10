@@ -13,6 +13,8 @@ import { isMultiplayerReady } from '../../multiplayer/engines';
 import { safeParse } from '../../multiplayer/engine';
 import { EngineDisplay } from '../../multiplayer/views';
 import { ArenaStage, ChamferBox, HexPiece, HudTag, Nameplate, P_THEME, PIECE_IMG } from './arena/Arena';
+import { CountdownOverlay, useCountdownOnStart } from './arena/Countdown';
+import { ResultSequence, useResultOnFinish, type ResultPhase } from './arena/ResultSequence';
 
 interface DisplayRoomViewProps {
   roomSync: UseRoomSyncResult;
@@ -60,21 +62,15 @@ export function DisplayRoomView({ roomSync, sound }: DisplayRoomViewProps) {
   const [audioUnlocked, setAudioUnlocked] = useState<boolean>(false);
   const [pickerOpen, setPickerOpen] = useState<boolean>(false);
   useWakeLock(true);
-  const lastCelebratedKeyRef = useRef<string | null>(null);
 
   const { roomCode, publicState, presence } = roomSync;
   const connected = { p1: Boolean(presence.p1?.connected), p2: Boolean(presence.p2?.connected) };
   const justJoined = useJustJoined(connected, () => sound.click());
 
-  // 판이 끝나면 공용 화면에서만 축포와 승리 효과음
-  useEffect(() => {
-    if (!publicState || publicState.stage !== 'result' || !publicState.winnerRole) return;
-    const key = `${publicState.roomCode}-${publicState.round}-${publicState.winnerRole}`;
-    if (lastCelebratedKeyRef.current === key) return;
-    lastCelebratedKeyRef.current = key;
-    fireConfetti(publicState.winnerRole, false);
-    sound.gameVictory();
-  }, [publicState, sound]);
+  // 대기실→게임: 카운트다운 / 게임→판 결과: 결과 연출과 피스 이동
+  const [counting, endCount] = useCountdownOnStart(publicState?.stage);
+  const [showResult, closeResult] = useResultOnFinish(publicState?.stage);
+  const [resultPhase, setResultPhase] = useState<ResultPhase>('landed');
 
   useEffect(() => {
     if (publicState?.stage !== 'lobby') setPickerOpen(false);
@@ -366,6 +362,10 @@ export function DisplayRoomView({ roomSync, sound }: DisplayRoomViewProps) {
   const gameTitle = selectedGameDef?.title ?? '실시간 대결';
   const turn = publicState.turn;
   const caption = isResult ? null : publicState.lastActionLog || null;
+  const winner = publicState.winnerRole;
+  const flying = isResult && showResult && resultPhase !== 'landed';
+  const shownPieces = (r: Role) => publicState.pieces[r] - (flying && winner === r ? 1 : 0);
+  const summary = (publicState.statusBanner ?? '').split(' · ').slice(1).join(' · ');
 
   return (
     <ArenaStage dim={0.6}>
@@ -404,14 +404,17 @@ export function DisplayRoomView({ roomSync, sound }: DisplayRoomViewProps) {
         )}
       </ChamferBox>
 
-      <div className="absolute flex items-end justify-between" style={{ left: u(2.5), right: u(2.5), bottom: u(1.4), gap: u(1.5) }}>
+      <div className="absolute z-40 flex items-end justify-between" style={{ left: u(2.5), right: u(2.5), bottom: u(1.4), gap: u(1.5) }}>
+        <div key={`p1-${resultPhase === 'landed' && winner === 'p1' && showResult}`} className={resultPhase === 'landed' && winner === 'p1' && showResult ? 'hdp-land' : ''}>
         <Nameplate
           role="p1"
           name={publicState.names.p1}
-          pieces={publicState.pieces.p1}
+          pieces={shownPieces('p1')}
           connected={connected.p1}
-          active={!isResult && (turn === 'p1' || turn === 'both')}
+          active={isResult ? showResult && winner === 'p1' : turn === 'p1' || turn === 'both'}
+          status={isResult ? (showResult && winner === 'p1' ? ' · 이번 판 승리' : '') : undefined}
         />
+        </div>
         <div className="min-w-0 flex-1 text-center">
           {caption && (
             <ChamferBox small border="rgba(212,168,75,0.45)" bg="rgba(11,9,10,0.85)" className="inline-block max-w-full" innerStyle={{ padding: `${u(0.5)} ${u(2)}` }}>
@@ -419,15 +422,51 @@ export function DisplayRoomView({ roomSync, sound }: DisplayRoomViewProps) {
             </ChamferBox>
           )}
         </div>
+        <div key={`p2-${resultPhase === 'landed' && winner === 'p2' && showResult}`} className={resultPhase === 'landed' && winner === 'p2' && showResult ? 'hdp-land' : ''}>
         <Nameplate
           role="p2"
           align="right"
           name={publicState.names.p2}
-          pieces={publicState.pieces.p2}
+          pieces={shownPieces('p2')}
           connected={connected.p2}
-          active={!isResult && (turn === 'p2' || turn === 'both')}
+          active={isResult ? showResult && winner === 'p2' : turn === 'p2' || turn === 'both'}
+          status={isResult ? (showResult && winner === 'p2' ? ' · 이번 판 승리' : '') : undefined}
         />
+        </div>
       </div>
+
+      {isResult && showResult && winner && (
+        <ResultSequence
+          winner={winner}
+          winnerName={publicState.names[winner]}
+          summary={summary}
+          onPhase={(ph) => {
+            setResultPhase(ph);
+            if (ph === 'title') sound.roundWin();
+          }}
+          onLand={() => {
+            sound.gameVictory();
+            fireConfetti(winner, false);
+          }}
+          onNext={() => {
+            sound.click();
+            void roomSync.displayReturnToLobby();
+          }}
+          onClose={() => {
+            sound.click();
+            closeResult();
+          }}
+        />
+      )}
+
+      {counting && (
+        <CountdownOverlay
+          unit="var(--u)"
+          onTick={(n) => sound.countdownTick(n)}
+          onStart={() => sound.reveal()}
+          onDone={endCount}
+        />
+      )}
     </ArenaStage>
   );
 }

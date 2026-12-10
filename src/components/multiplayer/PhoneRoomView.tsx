@@ -20,6 +20,7 @@ import { HoldToConfirmButton } from '../common/HoldToConfirmButton';
 import { HoldToPeekBox } from '../common/HoldToPeekBox';
 import { safeParse } from '../../multiplayer/engine';
 import { EnginePhone } from '../../multiplayer/views';
+import { CountdownOverlay, useCountdownOnStart } from './arena/Countdown';
 
 interface PhoneRoomViewProps {
   role: PlayerRole;
@@ -44,6 +45,7 @@ export function PhoneRoomView({ role, roomSync, sound }: PhoneRoomViewProps) {
     void roomSync.sendGameAction(a);
   };
   const prevCanActRef = useRef<boolean>(false);
+  const [counting, endCount] = useCountdownOnStart(publicState?.stage);
 
   useEffect(() => {
     const canActNow = Boolean(privateState?.canAct);
@@ -69,6 +71,20 @@ export function PhoneRoomView({ role, roomSync, sound }: PhoneRoomViewProps) {
 
   return (
     <div className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4">
+      {counting && (
+        <CountdownOverlay
+          onStart={() => {
+            if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+              try {
+                navigator.vibrate(150);
+              } catch {
+                // 진동을 막는 브라우저는 그냥 넘어감
+              }
+            }
+          }}
+          onDone={endCount}
+        />
+      )}
       {/* Error Toast pushed from DISPLAY to `/rooms/{code}/private/{myRole}/error` */}
       {toastError && (
         <div

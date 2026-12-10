@@ -131,6 +131,7 @@ export function Nameplate({
   active = false,
   connected = true,
   align = 'left',
+  status,
 }: {
   role: 'p1' | 'p2';
   name: string;
@@ -138,6 +139,8 @@ export function Nameplate({
   active?: boolean;
   connected?: boolean;
   align?: 'left' | 'right';
+  /** 차례 대신 붙일 상태 글 (예: ' · 이번 판 승리') */
+  status?: string;
 }) {
   const t = P_THEME[role];
   return (
@@ -154,7 +157,7 @@ export function Nameplate({
         <p style={{ fontSize: 'calc(var(--u)*1.05)', color: t.bright }}>
           {t.label}
           {!connected && ' · 연결 끊김'}
-          {active && connected && ' · 차례'}
+          {connected && (status ?? (active ? ' · 차례' : ''))}
         </p>
         <p className="truncate font-kr-display font-bold" style={{ fontSize: 'calc(var(--u)*2.3)', lineHeight: 1.1, maxWidth: 'calc(var(--u)*18)' }}>
           {name}

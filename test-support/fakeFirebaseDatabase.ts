@@ -63,6 +63,7 @@ function setIn(obj: any, rel: string[], value: unknown) {
   else cur[rel[rel.length - 1]] = value;
 }
 function getAt(_tree: unknown, path: string): unknown {
+  if (path === '.info/connected') return true;
   const ps = parts(path);
   for (let i = 0; i <= ps.length; i++) {
     const anc = ps.slice(0, i).join('/');
@@ -153,6 +154,13 @@ export function onValue(r: { path: string }, cb: Listener['cb']): Unsubscribe {
   setTimeout(() => cb(snap(getAt(readTree(), r.path))), 0);
   return () => listeners.delete(l);
 }
+export async function runTransaction(r: { path: string }, fn: (value: unknown) => unknown) {
+  const prev = getAt(readTree(), r.path);
+  const next = fn(prev);
+  if (next === undefined) return { committed: false, snapshot: snap(prev) };
+  await set(r, next);
+  return { committed: true, snapshot: snap(next) };
+}
 export function onDisconnect() {
   return { update: async () => undefined, set: async () => undefined, remove: async () => undefined, cancel: async () => undefined };
 }
@@ -162,7 +170,7 @@ export function serverTimestamp() {
 
 // 테스트에서는 한 브라우저 안에 공용 화면·폰 탭이 함께 있으므로, 방 접속 세션은 탭별(sessionStorage)로 분리
 (() => {
-  const SESSION_KEYS = new Set(['hdp_multiplayer_session_v1']);
+  const SESSION_KEYS = new Set(['hdp_multiplayer_session_v2']);
   const proto = Storage.prototype;
   const origGet = proto.getItem;
   const origSet = proto.setItem;

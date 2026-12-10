@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   get,
-  onDisconnect,
   onValue,
   ref,
   serverTimestamp,
@@ -10,14 +9,15 @@ import {
   type Database,
   type Unsubscribe,
 } from 'firebase/database';
-import { getRealtimeDb, isFirebaseConfigured } from '../config/firebase';
+import { getRealtimeDb, getRoomUid, isFirebaseConfigured } from '../config/firebase';
+import { claimRoom, claimSeat, permissionDenied, watchConnection } from '../multiplayer/roomAccess';
+import { parseRoomJoinQuery } from '../utils/qrJoin';
 import type { GameId } from '../games/types';
 import {
   MP_SESSION_STORAGE_KEY,
   applyValidatedInput,
   createInitialHostState,
   createUniqueInputId,
-  generateRoomCode,
   isRoomSlotAvailable,
   isValidRoomCode,
   roomPaths,
@@ -46,11 +46,15 @@ function readSavedSession(): SavedRoomSession | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<SavedRoomSession>;
     if (
+      typeof parsed.uid === 'string' &&
+      typeof parsed.createdAt === 'number' &&
       typeof parsed.roomCode === 'string' &&
       isValidRoomCode(parsed.roomCode) &&
       (parsed.role === 'display' || parsed.role === 'p1' || parsed.role === 'p2')
     ) {
       return {
+        uid: parsed.uid,
+        createdAt: parsed.createdAt,
         roomCode: parsed.roomCode,
         role: parsed.role,
         playerName: typeof parsed.playerName === 'string' ? parsed.playerName : '',
@@ -79,12 +83,10 @@ function writeSavedSession(session: SavedRoomSession | null): void {
 async function writeDisplaySnapshots(
   db: Database,
   code: string,
-  state: HostAuthoritativeState,
-  includeCreatedAt = false
+  state: HostAuthoritativeState
 ): Promise<void> {
   // 공용 화면과 두 폰이 서로 다른 경기 상태로 저장되지 않도록 한 번에 갱신한다.
   await update(ref(db, `rooms/${code}`), {
-    ...(includeCreatedAt ? { createdAt: state.createdAt } : {}),
     hostState: state,
     publicState: state.publicSnapshot,
     'private/p1': state.privateSnapshots.p1,
@@ -94,6 +96,7 @@ async function writeDisplaySnapshots(
 
 export interface UseRoomSyncResult {
   isConfigured: boolean;
+  paused: boolean;
   roomCode: string | null;
   role: RoomRole | null;
   status: 'idle' | 'connecting' | 'connected' | 'error';
@@ -146,6 +149,10 @@ export function useRoomSync(): UseRoomSyncResult {
   );
   const [toastError, setToastError] = useState<PrivateErrorNotice | null>(null);
 
+  const [online, setOnline] = useState(false);
+  const presenceRef = useRef<RoomPresenceMap>({});
+  const onlineRef = useRef(false);
+  const roomActive = useRef(false);
   const unsubsRef = useRef<Unsubscribe[]>([]);
   const hostStateRef = useRef<HostAuthoritativeState | null>(null);
   const lastSeenErrorIdRef = useRef<string | null>(null);
@@ -162,6 +169,45 @@ export function useRoomSync(): UseRoomSyncResult {
     unsubsRef.current = [];
   }, []);
 
+  const stopSession = useCallback((error?: unknown) => {
+    roomActive.current = false;
+    clearSubscriptions();
+    writeSavedSession(null);
+    hostStateRef.current = null;
+    presenceRef.current = {};
+    onlineRef.current = false;
+    setOnline(false);
+    setRoomCode(null);
+    setRole(null);
+    setPublicState(null);
+    setPrivateState(null);
+    setPresence({});
+    setHostState(null);
+    setToastError(null);
+    setStatus(error ? 'error' : 'idle');
+    setConnectionError(!error ? null : permissionDenied(error)
+      ? '이 방이 만료되었거나 접근 권한이 없어요. TV에서 새 방을 열어 주세요.'
+      : error instanceof Error ? error.message : '연결이 종료되었어요. 다시 입장해 주세요.');
+  }, [clearSubscriptions]);
+
+  const onRoomError = useCallback((error: unknown) => {
+    if (roomActive.current) stopSession(error);
+  }, [stopSession]);
+
+  const connect = useCallback((db: Database, session: SavedRoomSession) => {
+    roomActive.current = true;
+    const { roomCode: code, role, playerName } = session;
+    writeSavedSession(session);
+    setRoomCode(code);
+    setRole(role);
+    setStatus('connected');
+    setConnectionError(null);
+    unsubsRef.current.push(watchConnection(db, code, role, playerName, (value) => {
+      onlineRef.current = value;
+      setOnline(value);
+    }, onRoomError));
+  }, [onRoomError]);
+
   /**
    * Attaches DISPLAY listeners ONLY to `presence`, `inputs/p1`, and `inputs/p2`.
    * Validates every incoming input against `hostStateRef.current`, deduplicates via `lastInputId`,
@@ -174,6 +220,7 @@ export function useRoomSync(): UseRoomSyncResult {
 
       const unsubPresence = onValue(ref(db, paths.presenceRoot), (snap) => {
         const nextPresence = (snap.val() as RoomPresenceMap | null) ?? {};
+        presenceRef.current = nextPresence;
         setPresence(nextPresence);
 
         // Reflect connected phone names into publicState if changed
@@ -212,9 +259,9 @@ export function useRoomSync(): UseRoomSyncResult {
           hostStateRef.current = updatedHost;
           setHostState(updatedHost);
           setPublicState(updatedHost.publicSnapshot);
-          void writeDisplaySnapshots(db, code, updatedHost);
+          void writeDisplaySnapshots(db, code, updatedHost).catch(onRoomError);
         }
-      });
+      }, onRoomError);
 
       const bindPlayerInput = (playerRole: PlayerRole) =>
         onValue(ref(db, paths.inputOf(playerRole)), (snap) => {
@@ -224,6 +271,12 @@ export function useRoomSync(): UseRoomSyncResult {
           if (!currentHost) return;
 
           const verdict = validatePlayerInput(playerRole, incoming, currentHost);
+          const seats = presenceRef.current;
+          if (verdict.status === 'accepted' && incoming.type === 'GAME_ACTION' &&
+              (!seats.p1?.connected || !seats.p2?.connected)) {
+            verdict.status = 'invalid';
+            verdict.reason = '두 사람이 다시 연결되면 진행할 수 있어요.';
+          }
           if (verdict.status === 'duplicate') {
             return;
           }
@@ -255,7 +308,7 @@ export function useRoomSync(): UseRoomSyncResult {
             void Promise.all([
               set(ref(db, paths.hostState), nextHost),
               set(ref(db, paths.privateErrorOf(playerRole)), errorNotice),
-            ]);
+            ]).catch(onRoomError);
             return;
           }
 
@@ -264,8 +317,8 @@ export function useRoomSync(): UseRoomSyncResult {
           hostStateRef.current = nextHost;
           setHostState(nextHost);
           setPublicState(nextHost.publicSnapshot);
-          void writeDisplaySnapshots(db, code, nextHost);
-        });
+          void writeDisplaySnapshots(db, code, nextHost).catch(onRoomError);
+        }, onRoomError);
 
       unsubsRef.current = [
         unsubPresence,
@@ -273,16 +326,10 @@ export function useRoomSync(): UseRoomSyncResult {
         bindPlayerInput('p2'),
       ];
     },
-    [clearSubscriptions]
+    [clearSubscriptions, onRoomError]
   );
 
-  /**
-   * Attaches Phone (`p1` or `p2`) listeners STRICTLY to the 3 permitted paths ONLY:
-   * 1) `rooms/{code}/publicState`
-   * 2) `rooms/{code}/presence`
-   * 3) `rooms/{code}/private/{myRole}`
-   * NEVER subscribes to room root, `hostState`, or opponent's `private`.
-   */
+  /** 폰에서는 공개 상태와 접속 현황, 본인에게 발급된 비밀 화면만 구독한다. */
   const attachPhoneListeners = useCallback(
     (db: Database, code: string, myRole: PlayerRole) => {
       clearSubscriptions();
@@ -290,11 +337,12 @@ export function useRoomSync(): UseRoomSyncResult {
 
       const unsubPublic = onValue(ref(db, paths.publicState), (snap) => {
         setPublicState((snap.val() as PublicRoomState | null) ?? null);
-      });
+      }, onRoomError);
 
       const unsubPresence = onValue(ref(db, paths.presenceRoot), (snap) => {
-        setPresence((snap.val() as RoomPresenceMap | null) ?? {});
-      });
+        presenceRef.current = (snap.val() as RoomPresenceMap | null) ?? {};
+        setPresence(presenceRef.current);
+      }, onRoomError);
 
       const unsubPrivate = onValue(ref(db, paths.privateOf(myRole)), (snap) => {
         const nextPrivate = (snap.val() as PrivatePlayerState | null) ?? null;
@@ -306,11 +354,11 @@ export function useRoomSync(): UseRoomSyncResult {
           lastSeenErrorIdRef.current = nextPrivate.error.id;
           setToastError(nextPrivate.error);
         }
-      });
+      }, onRoomError);
 
       unsubsRef.current = [unsubPublic, unsubPresence, unsubPrivate];
     },
-    [clearSubscriptions]
+    [clearSubscriptions, onRoomError]
   );
 
   const createRoomAsDisplay = useCallback(
@@ -331,65 +379,37 @@ export function useRoomSync(): UseRoomSyncResult {
       setConnectionError(null);
 
       try {
-        // Check ONLY `/rooms/{code}/createdAt` (NEVER list `/rooms` root)
-        let chosenCode: string | null = null;
-        const now = Date.now();
-        for (let attempt = 0; attempt < 15; attempt++) {
-          const candidate = generateRoomCode();
-          const snap = await get(ref(db, roomPaths(candidate).createdAt));
-          if (isRoomSlotAvailable(snap.val(), now)) {
-            chosenCode = candidate;
-            break;
-          }
-        }
-
-        if (!chosenCode) {
-          setStatus('error');
-          setConnectionError(
-            '사용 가능한 방 코드를 찾지 못했습니다. 잠시 후 다시 시도해 주세요.'
-          );
-          return false;
-        }
-
+        const uid = await getRoomUid();
+        const { code, createdAt } = await claimRoom(db, uid);
         const initialHost = createInitialHostState({
-          roomCode: chosenCode,
-          createdAt: now,
-          names: params.names,
-          pieces: params.pieces,
+          roomCode: code, createdAt, names: params.names, pieces: params.pieces,
         });
-
-        await writeDisplaySnapshots(db, chosenCode, initialHost, true);
+        await writeDisplaySnapshots(db, code, initialHost);
         hostStateRef.current = initialHost;
         setHostState(initialHost);
         setPublicState(initialHost.publicSnapshot);
-        setRoomCode(chosenCode);
-        setRole('display');
-        setStatus('connected');
-        writeSavedSession({
-          roomCode: chosenCode,
-          role: 'display',
-          playerName: 'DISPLAY',
-        });
-        attachDisplayListeners(db, chosenCode);
+        attachDisplayListeners(db, code);
+        connect(db, { roomCode: code, createdAt, uid, role: 'display', playerName: 'TV' });
         return true;
       } catch (err) {
         setStatus('error');
         setConnectionError(
-          err instanceof Error
-            ? `방 생성 실패: ${err.message}`
+          permissionDenied(err) ? '방 생성 권한이 없어요. Firebase의 익명 인증과 방 규칙을 확인해 주세요.'
+            : err instanceof Error ? `방 생성 실패 · ${err.message}`
             : '방 생성 중 오류가 발생했습니다.'
         );
         return false;
       }
     },
-    [attachDisplayListeners]
+    [attachDisplayListeners, connect]
   );
 
   const joinRoomAsPlayer = useCallback(
     async (
       rawCode: string,
       playerRole: PlayerRole,
-      playerName: string
+      playerName: string,
+      saved?: SavedRoomSession
     ): Promise<boolean> => {
       const code = rawCode.trim();
       if (!isValidRoomCode(code)) {
@@ -411,55 +431,36 @@ export function useRoomSync(): UseRoomSyncResult {
       setConnectionError(null);
 
       try {
+        const uid = await getRoomUid();
         const paths = roomPaths(code);
-        // Verify active room by checking ONLY `/rooms/{code}/createdAt`
-        const createdSnap = await get(ref(db, paths.createdAt));
-        const createdAt = createdSnap.val();
-        if (isRoomSlotAvailable(createdAt, Date.now())) {
-          setStatus('error');
-          setConnectionError(
-            '존재하지 않거나 만료(12시간 초과)된 방 코드입니다. 공용 화면(DISPLAY)의 4자리 코드를 확인해 주세요.'
-          );
-          return false;
+        const createdAt = (await get(ref(db, paths.createdAt))).val();
+        if (isRoomSlotAvailable(createdAt, Date.now()) ||
+            (saved && (saved.createdAt !== createdAt || saved.uid !== uid))) {
+          throw new Error('방이 없거나 만료됐어요. TV의 최신 QR을 확인해 주세요.');
         }
-
-        const safeName =
-          playerName.trim().slice(0, 12) ||
+        const safeName = playerName.trim().slice(0, 12) ||
           (playerRole === 'p1' ? '플레이어 1' : '플레이어 2');
-
-        // Phone write path #1: presence/{role} + onDisconnect() ONLY on this presence path
-        const myPresenceRef = ref(db, paths.presenceOf(playerRole));
-        await onDisconnect(myPresenceRef).update({
-          connected: false,
-          lastSeen: serverTimestamp(),
-        });
-        await set(myPresenceRef, {
-          name: safeName,
-          connected: true,
-          lastSeen: Date.now(),
-        });
-
-        setRoomCode(code);
-        setRole(playerRole);
-        setStatus('connected');
-        writeSavedSession({
-          roomCode: code,
-          role: playerRole,
-          playerName: safeName,
-        });
+        if (saved) {
+          // 재접속은 새 자리를 선점하지 않는다.
+          if ((await get(ref(db, paths.seatOf(playerRole)))).val() !== uid) {
+            throw new Error('저장된 자리가 만료됐어요. 다시 입장해 주세요.');
+          }
+        } else {
+          await claimSeat(db, code, playerRole, uid);
+        }
         attachPhoneListeners(db, code, playerRole);
+        connect(db, { roomCode: code, createdAt, uid, role: playerRole, playerName: safeName });
         return true;
       } catch (err) {
+        if (saved) writeSavedSession(null);
         setStatus('error');
-        setConnectionError(
-          err instanceof Error
-            ? `방 입장 실패: ${err.message}`
-            : '방 입장 중 오류가 발생했습니다.'
-        );
+        setConnectionError(permissionDenied(err)
+          ? '이미 사용 중인 자리이거나 입장이 끝난 방이에요. 기존 자리는 처음 입장한 브라우저에서 열어 주세요.'
+          : err instanceof Error ? err.message : '방 입장에 실패했습니다.');
         return false;
       }
     },
-    [attachPhoneListeners]
+    [attachPhoneListeners, connect]
   );
 
   // Automatic refresh recovery from localStorage for DISPLAY, p1, and p2
@@ -467,6 +468,8 @@ export function useRoomSync(): UseRoomSyncResult {
     if (!isFirebaseConfigured || autoRejoinTriedRef.current) return;
     autoRejoinTriedRef.current = true;
 
+    // 명시적으로 새 QR을 스캔한 경우 이전 방 자동 복구와 경쟁하지 않는다.
+    if (parseRoomJoinQuery(window.location.search)) return;
     const saved = readSavedSession();
     if (!saved) return;
 
@@ -476,45 +479,40 @@ export function useRoomSync(): UseRoomSyncResult {
     const recover = async () => {
       setStatus('connecting');
       try {
+        if (saved.role !== 'display') {
+          await joinRoomAsPlayer(saved.roomCode, saved.role, saved.playerName, saved);
+          return;
+        }
+        const uid = await getRoomUid();
         const paths = roomPaths(saved.roomCode);
-        const createdSnap = await get(ref(db, paths.createdAt));
-        if (isRoomSlotAvailable(createdSnap.val(), Date.now())) {
+        const createdAt = (await get(ref(db, paths.createdAt))).val();
+        if (saved.uid !== uid || createdAt !== saved.createdAt || isRoomSlotAvailable(createdAt) ||
+            (await get(ref(db, paths.seatOf('display')))).val() !== uid) {
+          stopSession();
+          return;
+        }
+        // DISPLAY recovers full ongoing game & secret state from `/rooms/{code}/hostState`
+        const hostSnap = await get(ref(db, paths.hostState));
+        const savedHost = hostSnap.val() as HostAuthoritativeState | null;
+        if (!savedHost) {
           writeSavedSession(null);
           setStatus('idle');
           return;
         }
-
-        if (saved.role === 'display') {
-          // DISPLAY recovers full ongoing game & secret state from `/rooms/{code}/hostState`
-          const hostSnap = await get(ref(db, paths.hostState));
-          const savedHost = hostSnap.val() as HostAuthoritativeState | null;
-          if (!savedHost) {
-            writeSavedSession(null);
-            setStatus('idle');
-            return;
-          }
-          const recoveredHost = restoreEngineViews(savedHost);
-          if (recoveredHost !== savedHost) await writeDisplaySnapshots(db, saved.roomCode, recoveredHost);
-          hostStateRef.current = recoveredHost;
-          setHostState(recoveredHost);
-          setPublicState(recoveredHost.publicSnapshot);
-          setRoomCode(saved.roomCode);
-          setRole('display');
-          setStatus('connected');
-          attachDisplayListeners(db, saved.roomCode);
-          return;
-        }
-
-        // Phone auto-rejoin
-        await joinRoomAsPlayer(saved.roomCode, saved.role, saved.playerName);
-      } catch {
-        writeSavedSession(null);
-        setStatus('idle');
+        const recoveredHost = restoreEngineViews(savedHost);
+        if (recoveredHost !== savedHost) await writeDisplaySnapshots(db, saved.roomCode, recoveredHost);
+        hostStateRef.current = recoveredHost;
+        setHostState(recoveredHost);
+        setPublicState(recoveredHost.publicSnapshot);
+        attachDisplayListeners(db, saved.roomCode);
+        connect(db, saved);
+      } catch (err) {
+        stopSession(err);
       }
     };
 
     void recover();
-  }, [attachDisplayListeners, joinRoomAsPlayer]);
+  }, [attachDisplayListeners, joinRoomAsPlayer, connect, stopSession]);
 
   // Cleanup subscriptions on unmount
   useEffect(() => {
@@ -533,6 +531,12 @@ export function useRoomSync(): UseRoomSyncResult {
       const db = getRealtimeDb();
       if (!db) return false;
 
+      const here = presenceRef.current;
+      if (!onlineRef.current || !here.display?.connected ||
+          (type === 'GAME_ACTION' && (!here.p1?.connected || !here.p2?.connected))) {
+        setToastError({ id: createUniqueInputId(role), message: '연결이 복구되면 다시 눌러 주세요.', ts: Date.now() });
+        return false;
+      }
       const msg: PlayerInputMessage = {
         inputId: createUniqueInputId(role),
         sessionId: publicState?.sessionId ?? 0,
@@ -543,7 +547,7 @@ export function useRoomSync(): UseRoomSyncResult {
       };
 
       try {
-        // Phone write path #2: ONLY `/rooms/{code}/inputs/{p1|p2}`
+        // 플레이어 본인 자리의 입력만 쓴다.
         await set(ref(db, roomPaths(roomCode).inputOf(role)), msg);
         return true;
       } catch (err) {
@@ -580,7 +584,8 @@ export function useRoomSync(): UseRoomSyncResult {
   const displayStartSelectedGame = useCallback(async () => {
     if (role !== 'display' || !roomCode || !hostStateRef.current) return;
     const current = hostStateRef.current;
-    if (current.stage !== 'lobby' || !current.selectedGame) return;
+    if (current.stage !== 'lobby' || !current.selectedGame ||
+        !onlineRef.current || !presenceRef.current.p1?.connected || !presenceRef.current.p2?.connected) return;
     const db = getRealtimeDb();
     if (!db) return;
 
@@ -658,6 +663,9 @@ export function useRoomSync(): UseRoomSyncResult {
       if (role !== 'display' || !roomCode || !hostStateRef.current) return;
       const db = getRealtimeDb();
       if (!db) return;
+      // 이미 확정한 입찰 연출은 마무리하되 새 행동은 두 사람이 연결된 뒤에만 받는다.
+      if ((action as { type?: string })?.type !== 'ADVANCE_REVEAL' &&
+          (!onlineRef.current || !presenceRef.current.p1?.connected || !presenceRef.current.p2?.connected)) return;
       const nextHost = applyEngineAction(hostStateRef.current, 'display', JSON.stringify(action));
       if (nextHost === hostStateRef.current) return;
       hostStateRef.current = nextHost;
@@ -689,31 +697,24 @@ export function useRoomSync(): UseRoomSyncResult {
 
   const leaveRoom = useCallback(async () => {
     const db = getRealtimeDb();
-    if (db && roomCode && (role === 'p1' || role === 'p2')) {
+    const connected = onlineRef.current;
+    stopSession();
+    if (db && roomCode && role && connected) {
+      const paths = roomPaths(roomCode);
       try {
-        await update(ref(db, roomPaths(roomCode).presenceOf(role)), {
-          connected: false,
-          lastSeen: Date.now(),
-        });
+        if (role === 'display') await set(ref(db, paths.closed), true);
+        else await update(ref(db, paths.presenceOf(role)), { connected: false, lastSeen: serverTimestamp() });
       } catch {
-        // Ignore disconnect write error
+        setConnectionError('방 연결이 끊겼어요. 다시 입장할 때는 같은 브라우저를 사용해 주세요.');
       }
     }
-    clearSubscriptions();
-    writeSavedSession(null);
-    hostStateRef.current = null;
-    setRoomCode(null);
-    setRole(null);
-    setPublicState(null);
-    setPrivateState(null);
-    setPresence({});
-    setHostState(null);
-    setConnectionError(null);
-    setToastError(null);
-    setStatus('idle');
-  }, [clearSubscriptions, role, roomCode]);
+  }, [stopSession, role, roomCode]);
+
+  const paused = publicState?.stage === 'game' && (!online || !presence.display?.connected ||
+    !presence.p1?.connected || !presence.p2?.connected);
 
   return {
+    paused,
     displayGameAction,
     sendGameAction,
     isConfigured: isFirebaseConfigured,

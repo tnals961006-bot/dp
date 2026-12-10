@@ -31,9 +31,8 @@ interface PointGomokuDisplayViewProps {
   state: PGPublicState;
   names: Record<PGPlayer, string>;
   sound: SoundEffects;
-  /** Mode determines whether board selection / bidding buttons are interactive locally */
+  /** 한 기기 모드 또는 멀티플레이 TV 공용 화면 모드 */
   mode: 'local' | 'multiplayer-display';
-  /** Host / Local transition callbacks */
   onStartAfterCoinToss: () => void;
   onConfirmCellsLocal?: (cells: PGCoord[]) => void;
   onOpenLocalBid?: (player: PGPlayer) => void;
@@ -41,6 +40,8 @@ interface PointGomokuDisplayViewProps {
   onFinalizeResult?: () => void;
   onRematch?: () => void;
 }
+
+const BASE_URL = import.meta.env.BASE_URL;
 
 export function PointGomokuDisplayView({
   state,
@@ -54,22 +55,18 @@ export function PointGomokuDisplayView({
   onFinalizeResult,
   onRematch,
 }: PointGomokuDisplayViewProps) {
-  // Local Step A draft selection (used only in 1-device mode)
   const [draftCells, setDraftCells] = useState<PGCoord[]>([]);
   const [selectHint, setSelectHint] = useState<string | null>(null);
 
-  // Step C 3-2-1 countdown reveal state (powered by CountdownRing)
   const [countdownActive, setCountdownActive] = useState<boolean>(false);
   const [revealedTurnKey, setRevealedTurnKey] = useState<string | null>(null);
   const celebratedFinishRef = useRef<string | null>(null);
 
-  // Reset local draft cells when turn/phase changes
   useEffect(() => {
     setDraftCells([]);
     setSelectHint(null);
   }, [state.turnNumber, state.phase]);
 
-  // Trigger dramatic 3 -> 2 -> 1 CountdownRing whenever a new reveal arrives
   const revealTurnKey = state.currentReveal
     ? `${state.currentReveal.turnNumber}-${state.phase}`
     : null;
@@ -109,7 +106,6 @@ export function PointGomokuDisplayView({
     (state.phase === 'reveal' || state.phase === 'finished') &&
     Boolean(state.currentReveal);
 
-  // Compute legal candidates for local Step A picking
   const candidateCells: PGCoord[] = (() => {
     if (mode !== 'local' || state.phase !== 'select-cells') return [];
     if (draftCells.length === 1) {
@@ -148,12 +144,14 @@ export function PointGomokuDisplayView({
         coord
       );
       if (nextSeconds.length === 0) {
-        setSelectHint('이 칸에서는 연속 3칸을 만들 수 없습니다. 다른 빈 칸을 선택하세요.');
+        setSelectHint(
+          '이 칸에서는 연속 3칸을 만들 수 없습니다. 다른 빈 칸을 선택하세요.'
+        );
         return;
       }
       sound.click();
       setDraftCells([coord]);
-      setSelectHint('인접한 8방향 하이라이트 칸 중 두 번째 칸을 선택하세요.');
+      setSelectHint('인접한 8방향 강조 칸 중 두 번째 칸을 선택하세요.');
       return;
     }
 
@@ -164,7 +162,9 @@ export function PointGomokuDisplayView({
         draftCells[0]
       );
       if (!validSeconds.some((c) => sameCoord(c, coord))) {
-        setSelectHint('첫 칸과 인접한 하이라이트 칸만 두 번째 칸으로 고를 수 있습니다.');
+        setSelectHint(
+          '첫 칸과 인접한 강조 칸만 두 번째 칸으로 고를 수 있습니다.'
+        );
         return;
       }
       sound.click();
@@ -181,16 +181,17 @@ export function PointGomokuDisplayView({
         draftCells[1]
       );
       if (!validThirds.some((c) => sameCoord(c, coord))) {
-        setSelectHint('하이라이트된 직선 양 끝 후보 중 한 곳을 선택하세요.');
+        setSelectHint('강조된 직선 양 끝 후보 중 한 곳을 선택하세요.');
         return;
       }
       sound.playPiece();
       setDraftCells(sortThreeCells([draftCells[0], draftCells[1], coord]));
-      setSelectHint('A · B · C 3칸이 선택되었습니다. 아래 버튼을 길게 눌러 확정하세요.');
+      setSelectHint(
+        'A · B · C 3칸이 선택되었습니다. 아래 버튼을 길게 눌러 확정하세요.'
+      );
     }
   };
 
-  // Board displayed during countdown hides the brand-new reveal stones until countdown hits 0
   const displayBoard = (() => {
     if (!isRevealMasked || !state.currentReveal) return state.board;
     let masked = state.board;
@@ -202,51 +203,73 @@ export function PointGomokuDisplayView({
     return masked;
   })();
 
-  const firstAccent = state.firstPlayer === 'p1' ? '#D4A84B' : '#93B5D6';
-  const secondAccent = state.secondPlayer === 'p1' ? '#D4A84B' : '#93B5D6';
-  const firstSymbol = state.firstPlayer === 'p1' ? 'P1 ●' : 'P2 ◆';
-  const secondSymbol = state.secondPlayer === 'p1' ? 'P1 ●' : 'P2 ◆';
+  const firstAccent = state.firstPlayer === 'p1' ? '#EAC46D' : '#93B5D6';
+  const secondAccent = state.secondPlayer === 'p1' ? '#EAC46D' : '#93B5D6';
+  const firstSymbol = state.firstPlayer === 'p1' ? '●' : '◆';
+  const secondSymbol = state.secondPlayer === 'p1' ? '●' : '◆';
 
   return (
-    <div className="flex flex-1 flex-col gap-4 px-1 sm:px-2">
-      {/* Top Scoreboard & Points Bar */}
+    <div
+      className={`flex flex-1 flex-col px-1 sm:px-2 ${
+        mode === 'multiplayer-display' ? 'gap-3' : 'gap-4'
+      } ${
+        mode === 'local' ? 'pb-24 sm:pb-4' : ''
+      }`}
+    >
+      {/* 상단 스코어보드 & 보유 포인트 HUD */}
       <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
-        {/* Turn & Rules Indicator */}
-        <div className="flex flex-col justify-between border border-[#283044] bg-[#141824] p-4 md:col-span-4">
+        {/* 턴 & 규칙 요약 패널 */}
+        <div
+          className="flex flex-col justify-between border border-[#2C344A] bg-[#10131D] p-4 md:col-span-4"
+          style={{ boxShadow: 'inset 0 1px 0 rgba(255, 240, 200, 0.16)' }}
+        >
           <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-sm font-bold tabular-nums text-[#D4A84B]">
-              TURN {state.turnNumber} · {state.options.boardSize}×
-              {state.options.boardSize}
+            <span className="font-sans text-sm font-bold tabular-nums text-[#EAC46D]">
+              <span className="font-display text-base">{state.turnNumber}</span>
+              턴 ·{' '}
+              <span className="font-display">
+                {state.options.boardSize}×{state.options.boardSize}
+              </span>
             </span>
-            <span className="border border-[#283044] bg-[#0B0D14] px-2.5 py-0.5 font-mono text-xs tabular-nums text-[#B4BCCF]">
-              최소 {state.options.minBid}P
+            <span className="border border-[#283044] bg-[#0B0D14] px-2.5 py-0.5 font-sans text-xs tabular-nums text-[#CBD2E1]">
+              칸당 최소{' '}
+              <strong className="font-display text-[#F6EEDC]">
+                {state.options.minBid}P
+              </strong>
             </span>
           </div>
 
-          <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-            <span className="text-[#8B93A7]">
-              선공:{' '}
-              <strong style={{ color: firstAccent }}>
+          <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 font-sans text-xs">
+            <span className="text-[#9CA3AF]">
+              선공{' '}
+              <strong
+                className="font-kr-display font-bold"
+                style={{ color: firstAccent }}
+              >
                 {firstSymbol} {names[state.firstPlayer]}
               </strong>
             </span>
             <span className="text-[#4A5268]" aria-hidden="true">
               ·
             </span>
-            <span className="text-[#8B93A7]">
-              후공(동률 승):{' '}
-              <strong style={{ color: secondAccent }}>
+            <span className="text-[#9CA3AF]">
+              후공(동률 승){' '}
+              <strong
+                className="font-kr-display font-bold"
+                style={{ color: secondAccent }}
+              >
                 {secondSymbol} {names[state.secondPlayer]}
               </strong>
             </span>
           </div>
         </div>
 
-        {/* P1 ● & P2 ◆ Available Points Cards with BorderBeamCard */}
+        {/* ● 참가자 1 & ◆ 참가자 2 보유 포인트 카드 */}
         {(['p1', 'p2'] as const).map((role) => {
           const isP1 = role === 'p1';
-          const textHex = isP1 ? '#D4A84B' : '#93B5D6';
-          const symbol = isP1 ? 'P1 ●' : 'P2 ◆';
+          const textHex = isP1 ? '#EAC46D' : '#93B5D6';
+          const symbol = isP1 ? '●' : '◆';
+          const pieceFile = isP1 ? 'piece-gold-3d.webp' : 'piece-blue-3d.webp';
           const isFirst = state.firstPlayer === role;
           const isActiveTurn =
             (state.phase === 'select-cells' && isFirst) ||
@@ -257,48 +280,53 @@ export function PointGomokuDisplayView({
             <BorderBeamCard
               key={role}
               active={isActiveTurn}
-              variant={
-                state.phase === 'finished' && state.winner === role
-                  ? 'emerald'
-                  : isP1
-                    ? 'gold'
-                    : 'steel'
-              }
+              variant={isP1 ? 'gold' : 'steel'}
               className="md:col-span-4"
               innerClassName="flex items-center justify-between gap-3 p-4"
             >
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <span
-                    className="font-mono text-xs font-bold tracking-wider"
+              <div className="flex min-w-0 items-center gap-3">
+                <img
+                  src={`${BASE_URL}${pieceFile}`}
+                  alt=""
+                  aria-hidden="true"
+                  className="h-9 w-9 shrink-0 object-contain drop-shadow-[0_6px_14px_rgba(0,0,0,0.75)]"
+                  onError={(e) => {
+                    e.currentTarget.style.display = 'none';
+                  }}
+                />
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      className="font-kr-display truncate text-base font-bold"
+                      style={{ color: textHex }}
+                    >
+                      {symbol} {names[role]}
+                    </span>
+                  </div>
+                  <p
+                    className="mt-1 font-sans text-xs font-semibold"
                     style={{ color: textHex }}
                   >
-                    {symbol}
-                  </span>
-                  <span className="truncate text-base font-bold text-[#F3F4F6]">
-                    {names[role]}
-                  </span>
+                    {isFirst
+                      ? '이번 턴 선공 (3칸 지정)'
+                      : '이번 턴 후공 (동률 우선권)'}
+                  </p>
                 </div>
-                <p
-                  className="mt-1 text-xs font-semibold"
-                  style={{ color: textHex }}
-                >
-                  {isFirst
-                    ? '이번 턴 선공 (3칸 지정)'
-                    : '이번 턴 후공 (동률 우선권)'}
-                </p>
               </div>
 
               <div className="shrink-0 text-right">
-                <p className="text-[11px] font-semibold text-[#8B93A7]">
+                <p className="font-sans text-[11px] font-medium text-[#9CA3AF]">
                   보유 포인트
                 </p>
                 <p
-                  className="text-3xl font-bold sm:text-4xl"
+                  className="font-display text-3xl font-bold tabular-nums leading-none sm:text-4xl"
                   style={{ color: textHex }}
                 >
-                  <CountUpNumber value={state.points[role]} />
-                  <span className="ml-0.5 text-sm font-semibold">P</span>
+                  <CountUpNumber
+                    value={state.points[role]}
+                    className="font-display"
+                  />
+                  <span className="ml-0.5 text-sm font-bold">P</span>
                 </p>
               </div>
             </BorderBeamCard>
@@ -306,10 +334,23 @@ export function PointGomokuDisplayView({
         })}
       </div>
 
-      {/* Main Split: Large Goban + Phase Control & Reveal Panel */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
-        {/* Left/Center: Large Goban Board (zoomable in 1-device mode for 19x19 clarity) */}
-        <div className="relative lg:col-span-7 xl:col-span-8">
+      {/* 메인 구역: 대형 아레나 바둑판 + 단계별 진행 및 동시 공개 패널 */}
+      <div
+        className="grid grid-cols-1 gap-4 border border-[#2C344A] bg-[#0E111A] bg-cover bg-center p-3 sm:p-4 lg:grid-cols-12 lg:items-start"
+        style={{
+          backgroundImage: `linear-gradient(180deg, rgba(11, 13, 20, 0.88) 0%, rgba(14, 17, 26, 0.85) 50%, rgba(11, 13, 20, 0.92) 100%), url('${BASE_URL}bg-stage-arena.webp')`,
+          boxShadow: 'inset 0 1px 0 rgba(255, 240, 200, 0.16)',
+        }}
+      >
+        {/* 좌측/중앙: 대형 바둑판 */}
+        <div
+          className="relative lg:col-span-7 xl:col-span-8"
+          style={
+            mode === 'multiplayer-display'
+              ? { width: 'min(100%, calc(var(--u) * 26))', marginInline: 'auto' }
+              : undefined
+          }
+        >
           <GobanBoard
             board={displayBoard}
             size={state.options.boardSize}
@@ -327,11 +368,11 @@ export function PointGomokuDisplayView({
             }
           />
 
-          {/* Dramatic 3-2-1 CountdownRing Overlay on Top of Board */}
+          {/* 3-2-1 카운트다운 오버레이 */}
           {isRevealMasked && (
             <div
               data-testid="pg-reveal-countdown"
-              className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#0B0D14]/88 p-6 text-center backdrop-blur-[2px]"
+              className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#0B0D14]/90 p-6 text-center backdrop-blur-[2px]"
             >
               <CountdownRing
                 seconds={3}
@@ -343,7 +384,10 @@ export function PointGomokuDisplayView({
               <button
                 type="button"
                 onClick={finishCountdown}
-                className="mt-5 min-h-[44px] border border-[#283044] bg-[#141824] px-5 py-2 text-xs font-semibold text-[#B4BCCF] hover:border-[#D4A84B] hover:text-[#D4A84B]"
+                className="mt-5 min-h-[44px] border border-[#D4A84B]/55 bg-[#10131D] px-6 py-2 font-sans text-xs font-semibold text-[#EAC46D] transition-colors hover:border-[#EAC46D]"
+                style={{
+                  boxShadow: 'inset 0 1px 0 rgba(255, 240, 200, 0.16)',
+                }}
               >
                 즉시 공개
               </button>
@@ -351,9 +395,16 @@ export function PointGomokuDisplayView({
           )}
         </div>
 
-        {/* Right: Authoritative Phase Panel */}
-        <div className="flex flex-col gap-4 border border-[#283044] bg-[#141824] p-5 lg:col-span-5 xl:col-span-4">
-          {/* PHASE 0: COIN TOSS */}
+        {/* 우측: 단계별 조작 및 결과 공개 패널 */}
+        <div
+          className="flex flex-col gap-4 border border-[#2C344A] bg-[#10131D]/95 p-5 backdrop-blur-[2px] lg:col-span-5 xl:col-span-4"
+          style={{
+            backgroundImage:
+              'linear-gradient(180deg, rgba(255,240,200,0.03) 0%, transparent 32%)',
+            boxShadow: 'inset 0 1px 0 rgba(255, 240, 200, 0.16)',
+          }}
+        >
+          {/* 0단계: 코인토스 선공 결정 */}
           {state.phase === 'coin-toss' && (
             <div className="flex flex-col items-center py-6 text-center">
               <motion.div
@@ -361,7 +412,10 @@ export function PointGomokuDisplayView({
                 animate={{ rotateY: 0, scale: 1 }}
                 transition={{ duration: 0.6, ease: 'easeOut' }}
                 className="flex h-20 w-20 items-center justify-center border-2 bg-[#0B0D14]"
-                style={{ borderColor: firstAccent }}
+                style={{
+                  borderColor: firstAccent,
+                  boxShadow: 'inset 0 1px 0 rgba(255, 240, 200, 0.24)',
+                }}
               >
                 <Coins
                   className="h-9 w-9"
@@ -369,24 +423,30 @@ export function PointGomokuDisplayView({
                   aria-hidden="true"
                 />
               </motion.div>
-              <p className="mt-4 font-mono text-xs font-bold tracking-[0.2em] text-[#D4A84B]">
-                COIN TOSS RESULT
+              <p className="mt-4 font-sans text-xs font-semibold tracking-wider text-[#EAC46D]">
+                선공 추첨 결과
               </p>
-              <h3 className="mt-2 text-2xl font-bold text-[#F3F4F6] sm:text-3xl">
+              <h3 className="font-kr-display mt-2 text-2xl font-bold text-[#F6EEDC] sm:text-3xl">
                 <span style={{ color: firstAccent }}>
                   {firstSymbol} {names[state.coinTossWinner]}
                 </span>
-                <span className="mt-1 block text-lg text-[#F3F4F6]">
-                  1턴 선공 확정!
+                <span className="mt-1 block text-lg text-[#F6EEDC]">
+                  1턴 선공 확정
                 </span>
               </h3>
-              <p className="mt-3 text-xs leading-relaxed text-[#B4BCCF] break-keep">
-                양측 모두 <strong className="font-mono tabular-nums">10P</strong>로
-                시작합니다. 동률 시{' '}
-                <strong style={{ color: secondAccent }}>
+              <p className="mt-3 font-sans text-xs leading-relaxed text-[#CBD2E1] break-keep">
+                양측 모두{' '}
+                <strong className="font-display text-sm font-bold text-[#F6EEDC]">
+                  10P
+                </strong>
+                로 시작합니다. 동률 시{' '}
+                <strong
+                  className="font-kr-display font-bold"
+                  style={{ color: secondAccent }}
+                >
                   {secondSymbol} {names[state.secondPlayer]}
                 </strong>
-                이 착수권을 가집니다.
+                이(가) 착수권을 가집니다.
               </p>
 
               <button
@@ -395,7 +455,11 @@ export function PointGomokuDisplayView({
                   sound.playPiece();
                   onStartAfterCoinToss();
                 }}
-                className="mt-6 inline-flex min-h-[56px] w-full items-center justify-center gap-2 bg-[#D4A84B] px-5 py-3 text-base font-bold text-[#0B0D14] transition-colors hover:bg-[#EAC46D]"
+                className="mt-6 inline-flex min-h-[56px] w-full items-center justify-center gap-2 bg-gradient-to-b from-[#EAC46D] to-[#C89B3C] px-5 py-3 font-sans text-base font-bold text-[#0B0D14] transition-all hover:brightness-105"
+                style={{
+                  boxShadow:
+                    'inset 0 1px 0 rgba(255, 248, 225, 0.5), 0 10px 24px -8px rgba(212, 168, 75, 0.45)',
+                }}
               >
                 <Sparkles className="h-5 w-5 shrink-0" aria-hidden="true" />
                 <span>1턴 시작하기</span>
@@ -403,23 +467,23 @@ export function PointGomokuDisplayView({
             </div>
           )}
 
-          {/* PHASE 1: STEP A — FIRST PLAYER SELECTS 3 CONSECUTIVE CELLS */}
+          {/* 1단계: 선공 연속 3칸 지정 */}
           {state.phase === 'select-cells' && (
             <div className="flex flex-col gap-4">
               <div>
-                <p className="font-mono text-xs font-bold text-[#D4A84B]">
-                  STEP A · 연속 3칸 지정
+                <p className="font-sans text-xs font-semibold text-[#EAC46D]">
+                  1단계 · 연속 3칸 지정
                 </p>
-                <h3 className="mt-1 text-2xl font-bold text-[#F3F4F6]">
+                <h3 className="font-kr-display mt-1 text-2xl font-bold text-[#F6EEDC]">
                   <span style={{ color: firstAccent }}>
                     {firstSymbol} {names[state.firstPlayer]}
                   </span>
                   의 3칸 선택
                 </h3>
-                <p className="mt-1.5 text-xs leading-relaxed text-[#B4BCCF] break-keep">
+                <p className="mt-1.5 font-sans text-xs leading-relaxed text-[#CBD2E1] break-keep">
                   {mode === 'local'
-                    ? '왼쪽 바둑판에서 가로·세로·대각선으로 연속된 빈 칸 3개를 순서대로 탭해 지정하세요.'
-                    : `${names[state.firstPlayer]}님이 본인 스마트폰에서 연속 3칸(A·B·C)을 지정하고 있습니다...`}
+                    ? '바둑판에서 가로·세로·대각선으로 연속된 빈 칸 3개를 순서대로 눌러 지정하세요.'
+                    : `${names[state.firstPlayer]}님이 본인 기기에서 연속 3칸(A·B·C)을 지정하고 있습니다...`}
                 </p>
               </div>
 
@@ -437,14 +501,25 @@ export function PointGomokuDisplayView({
                           key={idx}
                           className={`border px-3 py-3 text-center ${
                             picked
-                              ? 'border-[#D4A84B] bg-[#0B0D14]'
+                              ? 'border-[#EAC46D] bg-[#0B0D14]'
                               : 'border-dashed border-[#283044] bg-[#0B0D14]/60'
                           }`}
+                          style={
+                            picked
+                              ? {
+                                  boxShadow:
+                                    'inset 0 1px 0 rgba(255, 240, 200, 0.18)',
+                                }
+                              : undefined
+                          }
                         >
-                          <p className="font-mono text-xs font-bold text-[#D4A84B]">
-                            {SLOT_LABELS[idx]} 구역
+                          <p className="font-sans text-xs font-bold text-[#EAC46D]">
+                            <span className="font-display">
+                              {SLOT_LABELS[idx]}
+                            </span>{' '}
+                            구역
                           </p>
-                          <p className="mt-1 font-mono text-lg font-bold tabular-nums text-[#F3F4F6]">
+                          <p className="mt-1 font-display text-lg font-bold tabular-nums text-[#F6EEDC]">
                             {picked
                               ? formatCoordLabel(picked, state.options.boardSize)
                               : '—'}
@@ -455,7 +530,12 @@ export function PointGomokuDisplayView({
                   </div>
 
                   {selectHint && (
-                    <p className="border border-[#283044] bg-[#0B0D14] px-3 py-2 text-xs text-[#B4BCCF] break-keep">
+                    <p
+                      className="border border-[#283044] bg-[#0B0D14] px-3 py-2 font-sans text-xs text-[#CBD2E1] break-keep"
+                      style={{
+                        boxShadow: 'inset 0 1px 0 rgba(255, 240, 200, 0.1)',
+                      }}
+                    >
                       {selectHint}
                     </p>
                   )}
@@ -469,7 +549,10 @@ export function PointGomokuDisplayView({
                         setDraftCells([]);
                         setSelectHint(null);
                       }}
-                      className="inline-flex min-h-[56px] items-center justify-center gap-1.5 border border-[#283044] bg-[#0B0D14] px-3.5 text-xs font-semibold text-[#B4BCCF] hover:border-[#4A5268] hover:text-[#F3F4F6] disabled:opacity-40 whitespace-nowrap"
+                      className="inline-flex min-h-[56px] items-center justify-center gap-1.5 border border-[#2C344A] bg-[#0B0D14] px-3.5 font-sans text-xs font-semibold text-[#CBD2E1] hover:border-[#EAC46D] hover:text-[#F6EEDC] disabled:opacity-40 whitespace-nowrap"
+                      style={{
+                        boxShadow: 'inset 0 1px 0 rgba(255, 240, 200, 0.12)',
+                      }}
                     >
                       <RotateCcw className="h-4 w-4" aria-hidden="true" />
                       <span>초기화</span>
@@ -495,13 +578,18 @@ export function PointGomokuDisplayView({
               )}
 
               {mode === 'multiplayer-display' && (
-                <div className="flex items-center gap-2.5 border border-dashed border-[#283044] bg-[#0B0D14] p-4 text-xs text-[#8B93A7]">
+                <div
+                  className="flex items-center gap-2.5 border border-dashed border-[#2C344A] bg-[#0B0D14] p-4 font-sans text-xs text-[#9CA3AF]"
+                  style={{
+                    boxShadow: 'inset 0 1px 0 rgba(255, 240, 200, 0.1)',
+                  }}
+                >
                   <Hourglass
-                    className="h-4 w-4 shrink-0 text-[#D4A84B]"
+                    className="h-4 w-4 shrink-0 text-[#EAC46D]"
                     aria-hidden="true"
                   />
                   <span>
-                    선공 폰에서 [3칸 확정]을 길게 누르면 즉시 동시 입찰이
+                    선공 기기에서 3칸을 확정하면 즉시 동시 비밀 입찰이
                     시작됩니다.
                   </span>
                 </div>
@@ -509,73 +597,90 @@ export function PointGomokuDisplayView({
             </div>
           )}
 
-          {/* PHASE 2: STEP B — SIMULTANEOUS SECRET BIDDING */}
+          {/* 2단계: 동시 비밀 입찰 현황 */}
           {state.phase === 'bidding' && state.selectedCells && (
             <div className="flex flex-col gap-4">
               <div>
-                <p className="font-mono text-xs font-bold text-[#D4A84B]">
-                  STEP B · 동시 비밀 입찰
+                <p className="font-sans text-xs font-semibold text-[#EAC46D]">
+                  2단계 · 비밀 입찰
                 </p>
-                <h3 className="mt-1 text-2xl font-bold text-[#F3F4F6]">
+                <h3 className="font-kr-display mt-1 text-2xl font-bold text-[#F6EEDC]">
                   A · B · C 구역 입찰
                 </h3>
-                <p className="mt-1 text-xs leading-relaxed text-[#B4BCCF] break-keep">
-                  양측이 입찰을 완료하면 3·2·1 카운트다운 후 동시에 공개됩니다.
-                  동률 칸은{' '}
-                  <strong style={{ color: secondAccent }}>
+                <p className="mt-1 font-sans text-xs leading-relaxed text-[#CBD2E1] break-keep">
+                  양측이 입찰을 완료하면 카운트다운 후 동시에 공개됩니다. 동률
+                  칸은{' '}
+                  <strong
+                    className="font-kr-display font-bold"
+                    style={{ color: secondAccent }}
+                  >
                     {secondSymbol} {names[state.secondPlayer]}
                   </strong>
-                  이 차지합니다.
+                  이(가) 차지합니다.
                 </p>
               </div>
 
-              {/* Confirmed A, B, C coordinates */}
+              {/* 확정된 A, B, C 좌표 */}
               <div className="grid grid-cols-3 gap-2">
                 {state.selectedCells.map((coord, idx) => (
                   <div
                     key={SLOT_LABELS[idx]}
                     className="border border-[#D4A84B]/60 bg-[#0B0D14] px-3 py-2.5 text-center"
+                    style={{
+                      boxShadow: 'inset 0 1px 0 rgba(255, 240, 200, 0.16)',
+                    }}
                   >
-                    <p className="font-mono text-xs font-bold text-[#D4A84B]">
+                    <p className="font-display text-xs font-bold text-[#EAC46D]">
                       {SLOT_LABELS[idx]}
                     </p>
-                    <p className="mt-0.5 font-mono text-base font-bold tabular-nums text-[#F3F4F6]">
+                    <p className="mt-0.5 font-display text-base font-bold tabular-nums text-[#F6EEDC]">
                       {formatCoordLabel(coord, state.options.boardSize)}
                     </p>
                   </div>
                 ))}
               </div>
 
-              {/* Public Bid Completion Status ONLY */}
+              {/* 입찰 완료 여부 상태 패널 (초록색 배제 -> 참가자 색 적용) */}
               <div
                 data-testid="pg-bid-status-panel"
-                className="space-y-2.5 border border-[#283044] bg-[#0B0D14] p-4"
+                className="space-y-2.5 border border-[#2C344A] bg-[#0B0D14] p-4"
+                style={{
+                  boxShadow: 'inset 0 1px 0 rgba(255, 240, 200, 0.12)',
+                }}
               >
                 {(['p1', 'p2'] as const).map((role) => {
                   const done = state.bidSubmitted[role];
-                  const textHex = role === 'p1' ? '#D4A84B' : '#93B5D6';
-                  const symbol = role === 'p1' ? 'P1 ●' : 'P2 ◆';
+                  const textHex = role === 'p1' ? '#EAC46D' : '#93B5D6';
+                  const symbol = role === 'p1' ? '●' : '◆';
                   return (
                     <div
                       key={role}
-                      className="flex items-center justify-between gap-2 text-sm font-semibold"
+                      className="flex items-center justify-between gap-2 font-sans text-sm font-semibold"
                     >
-                      <span style={{ color: textHex }}>
+                      <span
+                        className="font-kr-display font-bold"
+                        style={{ color: textHex }}
+                      >
                         {symbol} {names[role]}
                       </span>
                       <span
-                        className={`inline-flex items-center gap-1.5 ${
-                          done ? 'text-[#2ECC71]' : 'text-[#8B93A7]'
-                        }`}
+                        className="inline-flex items-center gap-1.5"
+                        style={{ color: done ? textHex : '#9CA3AF' }}
                       >
                         {done ? (
                           <>
-                            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                            <CheckCircle2
+                              className="h-4 w-4"
+                              aria-hidden="true"
+                            />
                             <span>입찰 완료</span>
                           </>
                         ) : (
                           <>
-                            <Hourglass className="h-4 w-4" aria-hidden="true" />
+                            <Hourglass
+                              className="h-4 w-4"
+                              aria-hidden="true"
+                            />
                             <span>입찰 중...</span>
                           </>
                         )}
@@ -585,13 +690,13 @@ export function PointGomokuDisplayView({
                 })}
               </div>
 
-              {/* 1-Device Local Bidding Trigger Buttons */}
+              {/* 한 기기 모드 비밀 입찰 진입 버튼 */}
               {mode === 'local' && onOpenLocalBid && (
                 <div className="flex flex-col gap-2.5">
                   {(['p1', 'p2'] as const).map((role) => {
                     const done = state.bidSubmitted[role];
-                    const accent = role === 'p1' ? '#D4A84B' : '#6B8CAE';
-                    const symbol = role === 'p1' ? 'P1 ●' : 'P2 ◆';
+                    const isP1Role = role === 'p1';
+                    const symbol = isP1Role ? '●' : '◆';
                     return (
                       <button
                         key={role}
@@ -601,12 +706,21 @@ export function PointGomokuDisplayView({
                           sound.playCurtain();
                           onOpenLocalBid(role);
                         }}
-                        className="inline-flex min-h-[56px] w-full items-center justify-center gap-2 border px-4 text-sm font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-45"
-                        style={{
-                          borderColor: done ? '#283044' : accent,
-                          backgroundColor: done ? '#0B0D14' : accent,
-                          color: done ? '#8B93A7' : '#0B0D14',
-                        }}
+                        className={`inline-flex min-h-[56px] w-full items-center justify-center gap-2 border px-4 font-sans text-sm font-bold transition-all disabled:cursor-not-allowed disabled:opacity-45 ${
+                          done
+                            ? 'border-[#283044] bg-[#0B0D14] text-[#8B93A7]'
+                            : isP1Role
+                              ? 'border-[#EAC46D] bg-gradient-to-b from-[#EAC46D] to-[#C89B3C] text-[#0B0D14] hover:brightness-105'
+                              : 'border-[#93B5D6] bg-gradient-to-b from-[#93B5D6] to-[#5DA2E8] text-[#0B0D14] hover:brightness-105'
+                        }`}
+                        style={
+                          !done
+                            ? {
+                                boxShadow:
+                                  'inset 0 1px 0 rgba(255, 248, 225, 0.45)',
+                              }
+                            : undefined
+                        }
                       >
                         <Swords className="h-4 w-4 shrink-0" aria-hidden="true" />
                         <span>
@@ -622,18 +736,18 @@ export function PointGomokuDisplayView({
             </div>
           )}
 
-          {/* PHASE 3 & 4: STEP C — 3D FLIP REVEAL & CARRYOVER / FINISH */}
+          {/* 3단계: 동시 입찰 카드 플립 공개 & 이월 포인트 / 최종 승리 */}
           {(state.phase === 'reveal' || state.phase === 'finished') && (
             <div className="flex flex-col gap-4">
               {isRevealMasked && (
                 <div className="flex flex-col items-center justify-center gap-2 py-8 text-center">
-                  <p className="font-mono text-xs font-bold tracking-[0.2em] text-[#D4A84B]">
-                    STEP C · COUNTDOWN
+                  <p className="font-sans text-xs font-semibold tracking-wider text-[#EAC46D]">
+                    3단계 · 동시 공개 대기
                   </p>
-                  <p className="text-xl font-bold text-[#F3F4F6]">
+                  <p className="font-kr-display text-xl font-bold text-[#F6EEDC]">
                     양측 입찰 완료 · 동시 공개 대기
                   </p>
-                  <p className="text-xs leading-relaxed text-[#8B93A7] break-keep">
+                  <p className="font-sans text-xs leading-relaxed text-[#9CA3AF] break-keep">
                     카운트다운이 끝나면 A·B·C 입찰 카드가 뒤집히며 착수 결과와
                     다음 턴 이월 포인트가 공개됩니다.
                   </p>
@@ -643,44 +757,65 @@ export function PointGomokuDisplayView({
               {state.phase === 'finished' && !isRevealMasked && (
                 <BorderBeamCard
                   active
-                  variant={state.winner === 'draw' ? 'gold' : 'emerald'}
+                  variant={state.winner === 'p2' ? 'steel' : 'gold'}
                   innerClassName="p-4 text-center"
                 >
                   <div
                     data-testid="pg-finish-banner"
-                    className="inline-flex items-center gap-2 text-xl font-bold text-[#F3F4F6]"
+                    className="font-kr-display inline-flex items-center gap-2 text-xl font-bold text-[#F6EEDC]"
                   >
                     {state.winner === 'draw' ? (
                       <Trophy
-                        className="h-6 w-6 text-[#D4A84B]"
+                        className="h-6 w-6 text-[#EAC46D]"
                         aria-hidden="true"
                       />
                     ) : (
                       <Crown
-                        className="h-6 w-6 text-[#2ECC71]"
+                        className="h-6 w-6"
+                        style={{
+                          color:
+                            state.winner === 'p2' ? '#93B5D6' : '#EAC46D',
+                        }}
                         aria-hidden="true"
                       />
                     )}
                     <span>
-                      {state.winner === 'draw'
-                        ? '무승부로 경기 종료'
-                        : `${state.winner === 'p1' ? 'P1 ●' : 'P2 ◆'} ${names[state.winner!]} 5목 승리!`}
+                      {state.winner === 'draw' ? (
+                        '무승부로 경기 종료'
+                      ) : (
+                        <>
+                          <span
+                            style={{
+                              color:
+                                state.winner === 'p2' ? '#93B5D6' : '#EAC46D',
+                            }}
+                          >
+                            {state.winner === 'p1' ? '●' : '◆'}{' '}
+                            {names[state.winner!]}
+                          </span>{' '}
+                          5목 승리
+                        </>
+                      )}
                     </span>
                   </div>
                   {state.winReason && (
-                    <p className="mt-1.5 text-xs leading-relaxed text-[#B4BCCF] break-keep">
+                    <p className="mt-1.5 font-sans text-xs leading-relaxed text-[#CBD2E1] break-keep">
                       {state.winReason}
                     </p>
                   )}
                 </BorderBeamCard>
               )}
 
-              {/* 3D Flip Reveal Cards (shown ONLY after 3-2-1 countdown finishes) */}
+              {/* 입체 카드 플립 입찰 결과 */}
               {state.currentReveal && !isRevealMasked && (
                 <>
                   <div>
-                    <p className="font-mono text-xs font-bold text-[#D4A84B]">
-                      STEP C · TURN {state.currentReveal.turnNumber} 동시 공개
+                    <p className="font-sans text-xs font-semibold text-[#EAC46D]">
+                      3단계 ·{' '}
+                      <span className="font-display text-sm">
+                        {state.currentReveal.turnNumber}
+                      </span>
+                      턴 입찰 동시 공개
                     </p>
                     <div
                       className="mt-2.5 space-y-2.5"
@@ -688,9 +823,8 @@ export function PointGomokuDisplayView({
                     >
                       {state.currentReveal.cells.map((cell, idx) => {
                         const winAccent =
-                          cell.winner === 'p1' ? '#D4A84B' : '#93B5D6';
-                        const winSymbol =
-                          cell.winner === 'p1' ? 'P1 ●' : 'P2 ◆';
+                          cell.winner === 'p1' ? '#EAC46D' : '#93B5D6';
+                        const winSymbol = cell.winner === 'p1' ? '●' : '◆';
                         return (
                           <motion.div
                             key={`${state.currentReveal!.turnNumber}-${cell.label}`}
@@ -701,14 +835,25 @@ export function PointGomokuDisplayView({
                               delay: idx * 0.14,
                               ease: [0.22, 1, 0.36, 1],
                             }}
-                            style={{ transformStyle: 'preserve-3d' }}
-                            className="flex items-center justify-between gap-2 border border-[#283044] bg-[#0B0D14] px-3.5 py-3 text-xs"
+                            style={{
+                              transformStyle: 'preserve-3d',
+                              borderColor: winAccent,
+                              boxShadow:
+                                'inset 0 1px 0 rgba(255, 240, 200, 0.18)',
+                            }}
+                            className="flex items-center justify-between gap-2 border bg-[#0B0D14] px-3.5 py-3 text-xs"
                           >
                             <div className="flex items-center gap-2">
-                              <span className="inline-flex h-7 w-7 items-center justify-center border border-[#D4A84B] font-mono text-sm font-bold text-[#D4A84B]">
+                              <span
+                                className="inline-flex h-7 w-7 items-center justify-center border border-[#EAC46D] bg-[#10131D] font-display text-sm font-bold text-[#EAC46D]"
+                                style={{
+                                  boxShadow:
+                                    'inset 0 1px 0 rgba(255, 240, 200, 0.2)',
+                                }}
+                              >
                                 {cell.label}
                               </span>
-                              <span className="font-mono text-xs text-[#8B93A7]">
+                              <span className="font-display text-xs font-semibold text-[#9CA3AF]">
                                 {formatCoordLabel(
                                   cell.coord,
                                   state.options.boardSize
@@ -716,18 +861,28 @@ export function PointGomokuDisplayView({
                               </span>
                             </div>
 
-                            <div className="flex items-center gap-2 font-mono text-base font-bold tabular-nums">
-                              <span className="text-[#D4A84B]">
-                                <CountUpNumber value={cell.p1Bid} suffix="P" />
+                            <div className="flex items-center gap-2 font-display text-base font-bold tabular-nums">
+                              <span className="text-[#EAC46D]">
+                                <CountUpNumber
+                                  value={cell.p1Bid}
+                                  suffix="P"
+                                  className="font-display"
+                                />
                               </span>
-                              <span className="text-xs text-[#4A5268]">vs</span>
+                              <span className="text-xs font-bold text-[#D13838]">
+                                VS
+                              </span>
                               <span className="text-[#93B5D6]">
-                                <CountUpNumber value={cell.p2Bid} suffix="P" />
+                                <CountUpNumber
+                                  value={cell.p2Bid}
+                                  suffix="P"
+                                  className="font-display"
+                                />
                               </span>
                             </div>
 
                             <span
-                              className="text-xs font-bold whitespace-nowrap"
+                              className="font-kr-display text-xs font-bold whitespace-nowrap"
                               style={{ color: winAccent }}
                             >
                               {winSymbol} {names[cell.winner]}
@@ -739,41 +894,64 @@ export function PointGomokuDisplayView({
                     </div>
                   </div>
 
-                  {/* Post-Reveal Remaining & Next-Turn Carryover Panel */}
+                  {/* 잔여 및 다음 턴 예상 이월 포인트 */}
                   <div
                     data-testid="pg-carryover-panel"
-                    className="border border-[#283044] bg-[#0B0D14] p-3.5"
+                    className="border border-[#2C344A] bg-[#0B0D14] p-3.5"
+                    style={{
+                      boxShadow: 'inset 0 1px 0 rgba(255, 240, 200, 0.14)',
+                    }}
                   >
-                    <p className="text-[11px] font-bold text-[#8B93A7]">
-                      잔여 포인트 및 다음 턴 예상 이월 (+10P + 잔여 절반 버림)
+                    <p className="font-sans text-[11px] font-semibold text-[#9CA3AF]">
+                      잔여 포인트 및 다음 턴 이월 (+10P + 잔여 절반 버림)
                     </p>
                     <div className="mt-2.5 grid grid-cols-2 gap-2.5">
                       {(['p1', 'p2'] as const).map((role) => {
-                        const accent = role === 'p1' ? '#D4A84B' : '#93B5D6';
-                        const symbol = role === 'p1' ? 'P1 ●' : 'P2 ◆';
+                        const accent = role === 'p1' ? '#EAC46D' : '#93B5D6';
+                        const symbol = role === 'p1' ? '●' : '◆';
                         const rem = state.currentReveal!.remaining[role];
                         const carry = state.currentReveal!.carryover[role];
                         const nextP = state.currentReveal!.nextTurnPoints[role];
                         return (
                           <div
                             key={role}
-                            className="border border-[#283044] bg-[#141824] p-3 text-xs"
+                            className="border border-[#283044] bg-[#10131D] p-3 text-xs"
+                            style={{
+                              boxShadow:
+                                'inset 0 1px 0 rgba(255, 240, 200, 0.12)',
+                            }}
                           >
                             <p
-                              className="truncate font-bold"
+                              className="font-kr-display truncate font-bold"
                               style={{ color: accent }}
                             >
                               {symbol} {names[role]}
                             </p>
-                            <p className="mt-1 font-mono text-[11px] tabular-nums text-[#B4BCCF]">
-                              잔여 <CountUpNumber value={rem} suffix="P" /> → 이월{' '}
-                              <CountUpNumber value={carry} prefix="+" suffix="P" />
+                            <p className="mt-1 font-sans text-[11px] tabular-nums text-[#CBD2E1]">
+                              잔여{' '}
+                              <CountUpNumber
+                                value={rem}
+                                suffix="P"
+                                className="font-display text-[#F6EEDC]"
+                              />{' '}
+                              → 이월{' '}
+                              <CountUpNumber
+                                value={carry}
+                                prefix="+"
+                                suffix="P"
+                                className="font-display text-[#F6EEDC]"
+                              />
                             </p>
                             <p
-                              className="mt-1 font-mono text-base font-bold tabular-nums"
+                              className="mt-1 font-sans text-sm font-bold tabular-nums"
                               style={{ color: accent }}
                             >
-                              다음 턴 <CountUpNumber value={nextP} suffix="P" />
+                              다음 턴{' '}
+                              <CountUpNumber
+                                value={nextP}
+                                suffix="P"
+                                className="font-display text-base"
+                              />
                             </p>
                           </div>
                         );
@@ -783,7 +961,7 @@ export function PointGomokuDisplayView({
                 </>
               )}
 
-              {/* Action Buttons */}
+              {/* 하단 진행 버튼 */}
               {!isRevealMasked && state.phase === 'reveal' && (
                 <button
                   type="button"
@@ -791,7 +969,11 @@ export function PointGomokuDisplayView({
                     sound.click();
                     onNextTurn();
                   }}
-                  className="inline-flex min-h-[56px] w-full items-center justify-center gap-2 bg-[#D4A84B] px-5 py-3 text-sm font-bold text-[#0B0D14] transition-colors hover:bg-[#EAC46D]"
+                  className="inline-flex min-h-[56px] w-full items-center justify-center gap-2 bg-gradient-to-b from-[#EAC46D] to-[#C89B3C] px-5 py-3 font-sans text-sm font-bold text-[#0B0D14] transition-all hover:brightness-105"
+                  style={{
+                    boxShadow:
+                      'inset 0 1px 0 rgba(255, 248, 225, 0.5), 0 10px 24px -8px rgba(212, 168, 75, 0.45)',
+                  }}
                 >
                   <span>다음 턴 진행 (선후공 교대)</span>
                 </button>
@@ -808,7 +990,11 @@ export function PointGomokuDisplayView({
                           sound.gameVictory();
                           onFinalizeResult();
                         }}
-                        className="inline-flex min-h-[56px] w-full items-center justify-center gap-2 bg-[#2ECC71] px-5 py-3 text-sm font-bold text-[#0B0D14] transition-colors hover:bg-[#3CE080]"
+                        className="inline-flex min-h-[56px] w-full items-center justify-center gap-2 bg-gradient-to-b from-[#EAC46D] to-[#C89B3C] px-5 py-3 font-sans text-sm font-bold text-[#0B0D14] transition-all hover:brightness-105"
+                        style={{
+                          boxShadow:
+                            'inset 0 1px 0 rgba(255, 248, 225, 0.5), 0 10px 24px -8px rgba(212, 168, 75, 0.45)',
+                        }}
                       >
                         <Trophy
                           className="h-4 w-4 shrink-0"
@@ -825,7 +1011,11 @@ export function PointGomokuDisplayView({
                         sound.click();
                         onRematch();
                       }}
-                      className="inline-flex min-h-[50px] w-full items-center justify-center gap-2 border border-[#D4A84B] bg-[#0B0D14] px-4 text-xs font-bold text-[#D4A84B] transition-colors hover:bg-[#D4A84B] hover:text-[#0B0D14]"
+                      className="inline-flex min-h-[50px] w-full items-center justify-center gap-2 border border-[#D4A84B]/65 bg-[#0B0D14] px-4 font-sans text-xs font-bold text-[#EAC46D] transition-colors hover:border-[#EAC46D] hover:bg-[#191E2D]"
+                      style={{
+                        boxShadow:
+                          'inset 0 1px 0 rgba(255, 240, 200, 0.16)',
+                      }}
                     >
                       <RotateCcw
                         className="h-3.5 w-3.5 shrink-0"

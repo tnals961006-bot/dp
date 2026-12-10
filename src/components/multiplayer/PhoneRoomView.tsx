@@ -57,7 +57,7 @@ export function PhoneRoomView({ role, roomSync, sound }: PhoneRoomViewProps) {
 
   const isP1 = role === 'p1';
   const accent = isP1 ? '#D4A84B' : '#6B8CAE';
-  const textHex = isP1 ? '#D4A84B' : '#93B5D6';
+  const textHex = isP1 ? '#D9BE7E' : '#9DC2E8';
   const roleSymbol = isP1 ? 'P1 ●' : 'P2 ◆';
   const beamVariant = isP1 ? 'gold' : 'steel';
 
@@ -109,44 +109,34 @@ export function PhoneRoomView({ role, roomSync, sound }: PhoneRoomViewProps) {
         </div>
       )}
 
-      {/* Compact Player Controller Header */}
-      <BorderBeamCard
-        active={Boolean(privateState?.canAct)}
-        variant={beamVariant}
-        innerClassName="flex items-center justify-between gap-3 px-4 py-3"
-      >
-        <div className="flex items-center gap-2.5">
-          <Smartphone
-            className="h-5 w-5 shrink-0"
-            style={{ color: textHex }}
-            aria-hidden="true"
-          />
-          <div>
-            <p
-              className="font-mono text-[11px] font-bold tabular-nums"
-              style={{ color: textHex }}
-            >
-              {roleSymbol} · {isP1 ? 'GOLD' : 'STEEL'} · 방 {roomCode}
-            </p>
-            <p className="text-sm font-bold text-[#F3F4F6]">
-              {publicState?.names[role] ??
-                presence[role]?.name ??
-                (isP1 ? '플레이어 1' : '플레이어 2')}
-            </p>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => {
-            void roomSync.leaveRoom();
-          }}
-          className="inline-flex h-9 items-center gap-1 border border-[#283044] bg-[#0B0D14] px-2.5 text-xs text-[#B4BCCF] hover:border-[#C0392B] hover:text-[#FCA5A5] whitespace-nowrap"
+      {/* 내 자리 표시줄 */}
+      <div className="hdp-goldline" style={isP1 ? undefined : { background: 'linear-gradient(160deg,#DCEBFA 0%,#7FA9D6 35%,#2C4E78 100%)' }}>
+        <div
+          className="flex items-center justify-between gap-3 bg-gradient-to-b from-[#1E1912] to-[#0E0B09] px-3.5 py-2.5"
+          style={{ boxShadow: privateState?.canAct && publicState?.stage === 'game' ? `inset 0 0 0 1px ${textHex}, 0 0 18px ${textHex}55` : 'inset 0 1px 0 rgba(255,240,200,0.2)' }}
         >
-          <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span>나가기</span>
-        </button>
-      </BorderBeamCard>
+          <div className="flex min-w-0 items-center gap-2.5">
+            <img src={`${import.meta.env.BASE_URL}piece-${isP1 ? 'gold' : 'blue'}-3d.webp`} alt="" aria-hidden="true" className="h-9 w-9 shrink-0" />
+            <div className="min-w-0">
+              <p className="text-[11px]" style={{ color: textHex }}>
+                {isP1 ? '플레이어 1' : '플레이어 2'} · 방 <span className="font-display tabular-nums">{roomCode}</span>
+                {privateState?.canAct && publicState?.stage === 'game' ? ' · 내 차례' : ''}
+              </p>
+              <p className="truncate font-kr-display text-lg font-black text-[#F6EEDC]">{publicState?.names[role] ?? presence[role]?.name ?? (isP1 ? '플레이어 1' : '플레이어 2')}</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              void roomSync.leaveRoom();
+            }}
+            className="inline-flex h-9 shrink-0 items-center gap-1 border border-white/10 px-2.5 text-xs text-[#CFC6B4] hover:border-[#D13838] hover:text-[#FCA5A5]"
+          >
+            <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            나가기
+          </button>
+        </div>
+      </div>
 
       {/* Auto-Switched Content driven strictly by publicState.stage */}
       {!publicState ? (
@@ -154,21 +144,17 @@ export function PhoneRoomView({ role, roomSync, sound }: PhoneRoomViewProps) {
           공용 화면(DISPLAY)의 방 정보를 동기화하고 있습니다...
         </div>
       ) : publicState.stage === 'lobby' ? (
-        <div className="flex flex-1 flex-col justify-between gap-4 border border-[#283044] bg-[#141824] p-5">
-          <div>
-            <p className="text-xs font-semibold text-[#8B93A7]">
-              공용 화면(DISPLAY) 대기실 연동 중
-            </p>
-            <h2 className="mt-1.5 text-xl font-bold text-[#F3F4F6]">
-              {selectedGameDef
-                ? `선택된 게임: ${selectedGameDef.title}`
-                : '게임 선택 대기 중'}
+        <div className="flex flex-1 flex-col justify-between gap-6 pt-2">
+          <div className="border-b border-white/10 pb-4">
+            <p className="text-xs text-[#9F9378]">TV 대기실에 들어왔어요</p>
+            <h2 className="mt-1 font-kr-display text-2xl font-black text-[#F6EEDC]">
+              {selectedGameDef ? selectedGameDef.title : 'TV에서 게임을 고르는 중'}
             </h2>
-            <p className="mt-1.5 text-xs leading-relaxed text-[#B4BCCF] break-keep">
-              {privateState?.prompt ??
-                '공용 화면에서 게임을 시작하면 휴대폰 컨트롤러가 자동으로 전환됩니다.'}
+            <p className="mt-2 text-sm leading-relaxed text-[#CFC6B4] break-keep">
+              {selectedGameDef
+                ? 'TV에서 경기를 시작하면 이 폰이 바로 조작 화면으로 바뀌어요.'
+                : '준비가 되면 아래 버튼을 눌러 주세요. TV에서 경기를 시작하면 이 폰이 조작 화면으로 바뀌어요.'}
             </p>
-
           </div>
 
           <button
@@ -176,14 +162,16 @@ export function PhoneRoomView({ role, roomSync, sound }: PhoneRoomViewProps) {
             onClick={() => {
               void roomSync.sendInput('READY_TOGGLE', {}, 0);
             }}
-            className="inline-flex min-h-[56px] w-full items-center justify-center gap-2 px-5 py-3 text-sm font-bold transition-colors whitespace-nowrap"
-            style={{
-              backgroundColor: isReady ? '#2ECC71' : accent,
-              color: '#0B0D14',
-            }}
+            aria-pressed={isReady}
+            className="flex min-h-[60px] w-full items-center justify-center gap-2 border font-kr-display text-lg font-black transition-colors"
+            style={
+              isReady
+                ? { borderColor: textHex, color: textHex, background: 'rgba(16,12,9,0.8)', boxShadow: `0 0 18px ${textHex}55` }
+                : { borderColor: 'transparent', color: '#1A1206', background: isP1 ? 'linear-gradient(180deg,#F3E3B8,#D9BE7E 55%,#A9873F)' : 'linear-gradient(180deg,#E6F1FC,#9DC2E8 55%,#4F82BC)' }
+            }
           >
-            <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{isReady ? '준비 완료됨 (눌러서 해제)' : '경기 준비 완료'}</span>
+            <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden="true" />
+            {isReady ? '준비 완료 (다시 누르면 취소)' : '경기 준비 완료'}
           </button>
         </div>
       ) : (publicState.stage === 'game' || publicState.stage === 'result') &&

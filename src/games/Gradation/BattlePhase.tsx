@@ -173,7 +173,7 @@ export function BattlePhase({
         >
           <div className="min-w-0">
             <div className="truncate font-kr-display text-sm font-black text-[#D4A84B] sm:text-base">
-              P1 ● {players.player1.name}
+              ● {players.player1.name}
             </div>
             <div className="text-[11px] text-[#9F9378]">
               {phase.startsWith('sudden-death')
@@ -194,10 +194,10 @@ export function BattlePhase({
         <div className="flex flex-col items-center justify-center border border-[#D4A84B]/25 bg-gradient-to-b from-[#171A24] to-[#0E1017] px-4 py-2.5 text-center shadow-[inset_0_1px_0_rgba(255,240,200,0.12)] sm:col-span-4 sm:py-3">
           <div className="hdp-gold-text font-display text-xs font-bold tracking-[0.22em]">
             {phase.startsWith('sudden-death')
-              ? `SUDDEN DEATH #${suddenDeathRound}`
+              ? `서든데스 ${suddenDeathRound}차전`
               : phase === 'tie-decision'
-                ? 'FINAL TIE'
-                : `ROUND ${round} / ${TOTAL_ROUNDS}`}
+                ? '최종 동점'
+                : `${round}라운드 / ${TOTAL_ROUNDS}`}
           </div>
           <div className="mt-0.5 font-kr-display text-sm font-black text-[#F6EEDC] sm:text-base">
             {phase === 'turn-first'
@@ -228,7 +228,7 @@ export function BattlePhase({
           </span>
           <div className="min-w-0 text-right">
             <div className="truncate font-kr-display text-sm font-black text-[#93B5D6] sm:text-base">
-              P2 ◆ {players.player2.name}
+              ◆ {players.player2.name}
             </div>
             <div className="text-[11px] text-[#9F9378]">
               {phase.startsWith('sudden-death')
@@ -285,10 +285,10 @@ export function BattlePhase({
                     <tr className="border-b border-white/10 text-[#9F9378]">
                       <th className="py-1.5 pr-2 font-medium">라운드</th>
                       <th className="py-1.5 px-2 font-medium text-[#D4A84B]">
-                        P1 ● {players.player1.name}
+                        ● {players.player1.name}
                       </th>
                       <th className="py-1.5 px-2 font-medium text-[#93B5D6]">
-                        P2 ◆ {players.player2.name}
+                        ◆ {players.player2.name}
                       </th>
                       <th className="py-1.5 pl-2 text-right font-medium">
                         승자
@@ -301,7 +301,7 @@ export function BattlePhase({
                         <td className="py-1.5 pr-2 font-mono font-semibold tabular-nums text-[#CFC6B4]">
                           {rec.round}R{' '}
                           <span className="text-[10px] text-[#7E7665]">
-                            ({rec.firstMover === 'player1' ? 'P1선' : 'P2선'})
+                            ({rec.firstMover === 'player1' ? '●선공' : '◆선공'})
                           </span>
                         </td>
                         <td className="py-1.5 px-2">
@@ -337,11 +337,11 @@ export function BattlePhase({
                         <td className="py-1.5 pl-2 text-right font-semibold">
                           {rec.winnerId === 'player1' ? (
                             <span className="text-[#D4A84B]">
-                              P1 ● {players.player1.name}
+                              ● {players.player1.name}
                             </span>
                           ) : rec.winnerId === 'player2' ? (
                             <span className="text-[#93B5D6]">
-                              P2 ◆ {players.player2.name}
+                              ◆ {players.player2.name}
                             </span>
                           ) : (
                             <span className="text-[#9F9378]">무승부</span>
@@ -386,7 +386,7 @@ export function BattlePhase({
                               : '#93B5D6',
                         }}
                       >
-                        {activePlayerId === 'player1' ? 'P1 ●' : 'P2 ◆'}{' '}
+                        {activePlayerId === 'player1' ? '●' : '◆'}{' '}
                         {players[activePlayerId].name}
                       </span>
                       의 선공 차례입니다
@@ -408,7 +408,7 @@ export function BattlePhase({
                               firstMover === 'player1' ? '#D4A84B' : '#93B5D6',
                           }}
                         >
-                          {firstMover === 'player1' ? 'P1 ●' : 'P2 ◆'}{' '}
+                          {firstMover === 'player1' ? '●' : '◆'}{' '}
                           {players[firstMover].name}
                         </span>
                         이(가) 제출한 통 (숫자 비공개)
@@ -417,7 +417,7 @@ export function BattlePhase({
                         <ArenaDuelTube
                           playerName={players[firstMover].name}
                           playerSymbol={
-                            firstMover === 'player1' ? 'P1 ●' : 'P2 ◆'
+                            firstMover === 'player1' ? '●' : '◆'
                           }
                           playerAccent={
                             firstMover === 'player1' ? '#D4A84B' : '#93B5D6'
@@ -440,7 +440,7 @@ export function BattlePhase({
               {/* Secret Arrangement Overview protected by HoldToPeekBox */}
               <div className="mt-3.5">
                 <HoldToPeekBox
-                  label={`${activePlayerId === 'player1' ? 'P1 ●' : 'P2 ◆'} ${players[activePlayerId].name} 내 비밀 숫자 배치 (길게 눌러 확인)`}
+                  label={`${activePlayerId === 'player1' ? '●' : '◆'} ${players[activePlayerId].name} 내 비밀 숫자 배치 (길게 눌러 확인)`}
                   hint="거실 훔쳐보기 방지 · 손을 떼면 즉시 블러 처리됩니다"
                   accentColor={
                     activePlayerId === 'player1' ? '#D4A84B' : '#6B8CAE'
@@ -577,7 +577,7 @@ export function BattlePhase({
                 <div className="flex items-center justify-center gap-6 sm:gap-12">
                   <ArenaDuelTube
                     playerName={players.player1.name}
-                    playerSymbol="P1 ●"
+                    playerSymbol="●"
                     playerAccent="#D4A84B"
                     roleLabel={firstMover === 'player1' ? '선공' : '후공'}
                     colorHex={p1Sub.colorHex}
@@ -595,7 +595,7 @@ export function BattlePhase({
 
                   <ArenaDuelTube
                     playerName={players.player2.name}
-                    playerSymbol="P2 ◆"
+                    playerSymbol="◆"
                     playerAccent="#93B5D6"
                     roleLabel={firstMover === 'player2' ? '선공' : '후공'}
                     colorHex={p2Sub.colorHex}
@@ -619,7 +619,7 @@ export function BattlePhase({
                               : '#93B5D6',
                         }}
                       >
-                        {latestRecord.winnerId === 'player1' ? 'P1 ●' : 'P2 ◆'}{' '}
+                        {latestRecord.winnerId === 'player1' ? '●' : '◆'}{' '}
                         {players[latestRecord.winnerId].name}
                       </span>{' '}
                       라운드 승리 (+1점)
@@ -657,7 +657,7 @@ export function BattlePhase({
               <Zap className="h-7 w-7 text-[#D4A84B]" aria-hidden="true" />
             </div>
             <p className="mt-4 font-display text-xs tracking-[0.24em] text-[#D4A84B]">
-              DRAW AFTER 7 ROUNDS
+              7라운드 종료
             </p>
             <h3 className="mt-2 font-kr-display text-3xl font-black text-[#F6EEDC]">
               최종 점수 <CountUpNumber value={scores.player1} /> :{' '}
@@ -696,7 +696,7 @@ export function BattlePhase({
             <div className="flex flex-1 flex-col justify-between py-2">
               <div className="border border-[#C0392B]/60 bg-[#C0392B]/10 p-5 text-center">
                 <p className="font-display text-xs tracking-[0.22em] text-[#E56B5E]">
-                  SUDDEN DEATH · ROUND {suddenDeathRound}
+                  서든데스 {suddenDeathRound}차전
                 </p>
                 <h3 className="mt-1.5 font-kr-display text-xl font-black text-[#F6EEDC]">
                   <span
@@ -705,7 +705,7 @@ export function BattlePhase({
                         activePlayerId === 'player1' ? '#D4A84B' : '#93B5D6',
                     }}
                   >
-                    {activePlayerId === 'player1' ? 'P1 ●' : 'P2 ◆'}{' '}
+                    {activePlayerId === 'player1' ? '●' : '◆'}{' '}
                     {players[activePlayerId].name}
                   </span>{' '}
                   비밀 숫자 선택 (0~9)
@@ -794,7 +794,7 @@ export function BattlePhase({
                   <div className="flex items-center justify-center gap-6 sm:gap-12">
                     <ArenaDuelTube
                       playerName={players.player1.name}
-                      playerSymbol="P1 ●"
+                      playerSymbol="●"
                       playerAccent="#D4A84B"
                       roleLabel="서든데스"
                       colorHex="#111318"
@@ -812,7 +812,7 @@ export function BattlePhase({
 
                     <ArenaDuelTube
                       playerName={players.player2.name}
-                      playerSymbol="P2 ◆"
+                      playerSymbol="◆"
                       playerAccent="#93B5D6"
                       roleLabel="서든데스"
                       colorHex="#111318"
@@ -834,7 +834,7 @@ export function BattlePhase({
                               sdWinner === 'player1' ? '#D4A84B' : '#93B5D6',
                           }}
                         >
-                          {sdWinner === 'player1' ? 'P1 ●' : 'P2 ◆'}{' '}
+                          {sdWinner === 'player1' ? '●' : '◆'}{' '}
                           {players[sdWinner].name}
                         </span>{' '}
                         서든데스 최종 승리!

@@ -25,7 +25,11 @@ interface GradPublicView {
   firstPick: PickView | null;
   secondPick: PickView | null;
   history: GradRoundRecord[];
-  sd: { round: number; submitted: { p1: boolean; p2: boolean }; values: { p1: number | null; p2: number | null } | null };
+  sd: {
+    round: number;
+    submitted: { p1: boolean; p2: boolean };
+    values: { p1: number | null; p2: number | null } | null;
+  };
   winner: PlayerRole | null;
   endReason: string | null;
   revealedArrangements: { p1: number[] | null; p2: number[] | null } | null;
@@ -38,7 +42,7 @@ function ActionButton({ children, onClick }: { children: React.ReactNode; onClic
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex min-h-[52px] items-center justify-center bg-[#D4A84B] px-8 text-base font-bold text-[#0B0D14] transition-colors hover:bg-[#EAC46D]"
+      className="inline-flex min-h-[54px] items-center justify-center bg-gradient-to-b from-[#EAC46D] to-[#C89B3C] px-8 text-base font-bold text-[#0B0D14] shadow-[0_8px_24px_-6px_rgba(212,168,75,0.5)] transition-all hover:brightness-105"
     >
       {children}
     </button>
@@ -49,7 +53,6 @@ export function GradationDisplay({ view, names, sound, onAction }: EngineDisplay
   const v = view as GradPublicView;
   const prevPhase = useRef<GradPhase | null>(null);
 
-  // 방송 느낌 효과음: 공개 순간, 승리 순간
   useEffect(() => {
     if (prevPhase.current && prevPhase.current !== v.phase) {
       if (v.phase === 'round-reveal' || v.phase === 'sd-reveal') {
@@ -71,9 +74,12 @@ export function GradationDisplay({ view, names, sound, onAction }: EngineDisplay
       return (
         <div className="flex flex-col items-center">
           <p className="mb-2 text-sm font-bold" style={{ color: st.text }}>
-            {st.symbol} {names[role]} <span className="font-normal text-[#8B93A7]">· {label}</span>
+            <span className="font-kr-display">
+              {st.symbol} {names[role]}
+            </span>{' '}
+            <span className="font-normal text-[#9F9378]">· {label}</span>
           </p>
-          <div className="flex h-44 w-28 items-center justify-center border border-dashed border-[#3A4258] text-sm text-[#6B7280]">
+          <div className="flex h-44 w-32 items-center justify-center border border-dashed border-[#D4A84B]/30 bg-[#0A0C12]/70 text-sm text-[#8C8578] sm:h-48 sm:w-36">
             {v.mover === role ? '고르는 중…' : '대기'}
           </div>
         </div>
@@ -115,10 +121,10 @@ export function GradationDisplay({ view, names, sound, onAction }: EngineDisplay
     return (
       <div className={`flex items-center gap-4 ${right ? 'flex-row-reverse text-right' : ''}`}>
         <div>
-          <p className="text-lg font-bold" style={{ color: st.text }}>
+          <p className="font-kr-display text-lg font-black sm:text-xl" style={{ color: st.text }}>
             {st.symbol} {names[role]}
           </p>
-          <p className={`text-xs ${active ? 'text-[#2ECC71]' : 'text-[#6B7280]'}`}>
+          <p className={`text-xs font-medium ${active ? 'text-[#F6EEDC]' : 'text-[#8C8578]'}`}>
             {active ? '● 폰 입력 중' : '대기'}
           </p>
         </div>
@@ -126,7 +132,7 @@ export function GradationDisplay({ view, names, sound, onAction }: EngineDisplay
           key={v.scores[role]}
           initial={{ scale: 1.5, opacity: 0.4 }}
           animate={{ scale: 1, opacity: 1 }}
-          className="font-display text-5xl font-bold tabular-nums text-[#F3F4F6]"
+          className="font-display text-5xl font-bold tabular-nums text-[#F6EEDC]"
         >
           {v.scores[role]}
         </motion.span>
@@ -137,27 +143,35 @@ export function GradationDisplay({ view, names, sound, onAction }: EngineDisplay
   return (
     <div className="flex flex-1 flex-col gap-5">
       {/* 점수판 */}
-      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-4 border border-[#283044] bg-[#0B0D14] px-6 py-4">
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-4 border border-[#D4A84B]/30 bg-gradient-to-b from-[#141722] to-[#0A0C12] px-6 py-4 shadow-[inset_0_1px_0_rgba(255,240,200,0.16)]">
         {scoreBlock('p1')}
         <div className="text-center">
-          <p className="font-display text-xs tracking-[0.3em] text-[#8B93A7]">ROUND</p>
-          <p className="font-display text-3xl font-bold text-[#D4A84B]">
-            {v.phase.startsWith('sd') || v.phase === 'tie-decision' ? 'SD' : `${v.round}/${v.totalRounds}`}
+          <p className="font-display text-xs text-[#9F9378]">라운드</p>
+          <p className="hdp-gold-text font-display text-3xl font-bold sm:text-4xl">
+            {v.phase.startsWith('sd') || v.phase === 'tie-decision' ? '서든데스' : `${v.round}/${v.totalRounds}`}
           </p>
         </div>
         {scoreBlock('p2')}
       </div>
 
       {/* 중앙 무대 */}
-      <div className="flex min-h-[300px] flex-1 flex-col items-center justify-center gap-6 border border-[#283044] bg-[radial-gradient(ellipse_at_center,rgba(212,168,75,0.08),transparent_70%)] p-6">
+      <div className="hdp-noise relative flex min-h-[300px] flex-1 flex-col items-center justify-center gap-6 overflow-hidden border border-white/10 bg-[#10131C] bg-[radial-gradient(ellipse_at_center,rgba(212,168,75,0.12),transparent_70%)] p-6">
         {v.phase === 'setup' && (
           <div className="text-center">
-            <p className="font-display text-sm tracking-[0.3em] text-[#8B93A7]">SECRET SETUP</p>
-            <p className="mt-2 text-2xl font-bold text-[#F3F4F6]">각자 폰에서 7개 통에 비밀 숫자를 배치하세요</p>
-            <p className="mt-1 text-sm text-[#8B93A7]">왼쪽부터 오름차순 · 합계 30 이하 · 같은 숫자 최대 2개</p>
+            <p className="hdp-gold-text font-display text-sm font-semibold tracking-[0.3em]">비밀 배치</p>
+            <p className="mt-2 font-kr-display text-2xl font-black text-[#F6EEDC] sm:text-3xl">
+              각자 폰에서 7개 통에 비밀 숫자를 배치하세요
+            </p>
+            <p className="mt-1.5 text-sm text-[#9F9378]">
+              왼쪽부터 오름차순 · 합계 30 이하 · 같은 숫자 최대 2개
+            </p>
             <div className="mt-6 flex justify-center gap-10">
               {ROLES.map((r) => (
-                <p key={r} className="text-lg font-semibold" style={{ color: v.setupDone[r] ? '#2ECC71' : '#8B93A7' }}>
+                <p
+                  key={r}
+                  className="font-kr-display text-lg font-bold"
+                  style={{ color: v.setupDone[r] ? P_STYLE[r].text : '#9F9378' }}
+                >
                   {P_STYLE[r].symbol} {names[r]} {v.setupDone[r] ? '배치 완료 ✓' : '배치 중…'}
                 </p>
               ))}
@@ -169,15 +183,15 @@ export function GradationDisplay({ view, names, sound, onAction }: EngineDisplay
           <>
             <div className="flex items-end justify-center gap-10 sm:gap-20">
               {arenaTube(pickOf(first), first, '선공')}
-              <span className="pb-16 font-display text-2xl font-bold text-[#6B7280]">VS</span>
+              <span className="pb-16 font-display text-2xl font-bold italic text-[#D13838]">VS</span>
               {arenaTube(pickOf(second), second, '후공')}
             </div>
             {revealed && (
               <motion.p
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="text-2xl font-bold"
-                style={{ color: lastRecord?.winner ? P_STYLE[lastRecord.winner].text : '#B4BCCF' }}
+                className="font-kr-display text-2xl font-black"
+                style={{ color: lastRecord?.winner ? P_STYLE[lastRecord.winner].text : '#CFC6B4' }}
               >
                 {lastRecord?.winner ? `${names[lastRecord.winner]} 라운드 승리!` : '무승부'}
               </motion.p>
@@ -187,28 +201,32 @@ export function GradationDisplay({ view, names, sound, onAction }: EngineDisplay
 
         {v.phase === 'tie-decision' && (
           <div className="text-center">
-            <p className="text-3xl font-bold text-[#F3F4F6]">
+            <p className="font-kr-display text-3xl font-black text-[#F6EEDC]">
               {v.scores.p1} : {v.scores.p2} 동점!
             </p>
-            <p className="mt-2 text-[#8B93A7]">서든데스: 각자 0~9 중 숫자 하나를 비밀로 내고 큰 쪽이 승리</p>
+            <p className="mt-2 text-[#9F9378]">
+              서든데스: 각자 0~9 중 숫자 하나를 비밀로 내고 큰 쪽이 승리
+            </p>
           </div>
         )}
 
         {(v.phase === 'sd-commit' || v.phase === 'sd-reveal') && (
           <div className="text-center">
-            <p className="font-display text-sm tracking-[0.3em] text-[#C0392B]">SUDDEN DEATH · {v.sd.round}</p>
+            <p className="font-display text-sm font-semibold tracking-[0.3em] text-[#E56B5E]">
+              서든데스 {v.sd.round}차전
+            </p>
             <div className="mt-5 flex justify-center gap-16">
               {ROLES.map((r) => (
                 <div key={r} className="flex flex-col items-center">
-                  <p className="mb-2 font-semibold" style={{ color: P_STYLE[r].text }}>
+                  <p className="mb-2 font-kr-display font-bold" style={{ color: P_STYLE[r].text }}>
                     {P_STYLE[r].symbol} {names[r]}
                   </p>
                   <motion.div
                     key={`${v.sd.round}-${v.sd.values?.[r] ?? 'x'}`}
                     initial={{ rotateY: 90 }}
                     animate={{ rotateY: 0 }}
-                    className="flex h-28 w-24 items-center justify-center border-2 font-display text-5xl font-bold"
-                    style={{ borderColor: P_STYLE[r].accent, color: '#F3F4F6' }}
+                    className="flex h-28 w-24 items-center justify-center border-2 bg-[#0A0C12] font-display text-5xl font-bold"
+                    style={{ borderColor: P_STYLE[r].accent, color: '#F6EEDC' }}
                   >
                     {v.sd.values ? v.sd.values[r] : v.sd.submitted[r] ? '✓' : '?'}
                   </motion.div>
@@ -220,15 +238,15 @@ export function GradationDisplay({ view, names, sound, onAction }: EngineDisplay
 
         {v.phase === 'finished' && v.winner && (
           <div className="text-center">
-            <p className="font-display text-sm tracking-[0.3em] text-[#8B93A7]">WINNER</p>
-            <p className="mt-2 text-4xl font-bold" style={{ color: P_STYLE[v.winner].text }}>
+            <p className="hdp-gold-text font-display text-sm font-semibold ">최종 승리</p>
+            <p className="mt-2 font-kr-display text-4xl font-black" style={{ color: P_STYLE[v.winner].text }}>
               {names[v.winner]}
             </p>
-            <p className="mt-2 text-[#B4BCCF]">{v.endReason}</p>
+            <p className="mt-2 text-[#CFC6B4]">{v.endReason}</p>
           </div>
         )}
 
-        {/* 진행 버튼 (스탠바이미 화면을 터치하거나, 폰에서도 누를 수 있음) */}
+        {/* 진행 버튼 */}
         <div>
           {v.phase === 'round-reveal' && (
             <ActionButton onClick={() => { sound.click(); onAction({ type: 'NEXT' }); }}>
@@ -236,10 +254,14 @@ export function GradationDisplay({ view, names, sound, onAction }: EngineDisplay
             </ActionButton>
           )}
           {v.phase === 'tie-decision' && (
-            <ActionButton onClick={() => { sound.click(); onAction({ type: 'START_SD' }); }}>서든데스 시작</ActionButton>
+            <ActionButton onClick={() => { sound.click(); onAction({ type: 'START_SD' }); }}>
+              서든데스 시작
+            </ActionButton>
           )}
           {v.phase === 'sd-reveal' && (
-            <ActionButton onClick={() => { sound.click(); onAction({ type: 'SD_NEXT' }); }}>결과 판정</ActionButton>
+            <ActionButton onClick={() => { sound.click(); onAction({ type: 'SD_NEXT' }); }}>
+              결과 판정
+            </ActionButton>
           )}
         </div>
       </div>
@@ -247,8 +269,8 @@ export function GradationDisplay({ view, names, sound, onAction }: EngineDisplay
       {/* 두 사람의 통 현황 (색만 공개, 숫자는 비밀) */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {ROLES.map((r) => (
-          <div key={r} className="border border-[#283044] bg-[#141824] p-4">
-            <p className="mb-3 text-sm font-semibold" style={{ color: P_STYLE[r].text }}>
+          <div key={r} className="border border-white/10 bg-[#12151F] p-4">
+            <p className="mb-3 font-kr-display text-sm font-bold" style={{ color: P_STYLE[r].text }}>
               {P_STYLE[r].symbol} {names[r]}의 통 · 사용 {Object.keys(v.used[r]).length}/7
             </p>
             <div className="flex justify-between gap-1.5">
@@ -259,9 +281,13 @@ export function GradationDisplay({ view, names, sound, onAction }: EngineDisplay
                   : null;
                 const finalVal = v.revealedArrangements?.[r]?.[spec.index] ?? null;
                 const value = finalVal ?? histVal;
-                // 공개된 숫자는 그대로 보여 주고, 이미 쓴 통은 살짝 어둡게
                 return (
-                  <div key={spec.index} className={`flex flex-col items-center gap-1 ${usedRound && v.phase !== 'finished' ? 'opacity-55' : ''}`}>
+                  <div
+                    key={spec.index}
+                    className={`flex flex-1 flex-col items-center gap-1 ${
+                      usedRound && v.phase !== 'finished' ? 'opacity-55' : ''
+                    }`}
+                  >
                     <TubeVisual
                       spec={spec}
                       value={value}
@@ -270,11 +296,21 @@ export function GradationDisplay({ view, names, sound, onAction }: EngineDisplay
                       size="compact"
                       disabled
                     />
-                    <span className="font-mono text-[10px] text-[#6B7280]">{usedRound ? `${usedRound}R` : '·'}</span>
+                    <span className="font-mono text-[10px] text-[#8C8578]">
+                      {usedRound ? `${usedRound}R` : '·'}
+                    </span>
                   </div>
                 );
               })}
             </div>
+            <div
+              aria-hidden="true"
+              className="mt-2 h-[3px] w-full rounded-full border border-white/10"
+              style={{
+                background:
+                  'linear-gradient(90deg, #111318 0%, #4B5563 18%, #9CA3AF 35%, #FAF7F0 50%, #9CA3AF 65%, #4B5563 82%, #111318 100%)',
+              }}
+            />
           </div>
         ))}
       </div>

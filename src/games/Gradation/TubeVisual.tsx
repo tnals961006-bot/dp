@@ -199,7 +199,7 @@ export function ArenaDuelTube({
   const surfaceGradient = getDuelSurfaceGradient(colorHex, isLightSurface);
 
   const borderColor = isWinner
-    ? '#2ECC71'
+    ? playerAccent
     : isDraw
       ? '#9CA3AF'
       : colorHex.toUpperCase() === '#111318'
@@ -279,14 +279,14 @@ export function ArenaDuelTube({
               backgroundImage: surfaceGradient,
               borderColor,
               boxShadow: isWinner
-                ? '0 0 32px -4px rgba(46, 204, 113, 0.55), inset 0 1px 0 rgba(255,255,255,0.35)'
+                ? `0 0 32px -4px ${playerAccent}, inset 0 1px 0 rgba(255,255,255,0.35)`
                 : '0 12px 24px -8px rgba(0,0,0,0.75)',
             }}
           >
             <span
               className="h-1 w-12 rounded-full"
               style={{
-                backgroundColor: isWinner ? '#2ECC71' : playerAccent,
+                backgroundColor: playerAccent,
               }}
             />
             <div className="flex flex-col items-center">
@@ -310,7 +310,7 @@ export function ArenaDuelTube({
       {revealed && (
         <div className="mt-2.5 h-6 text-sm font-bold">
           {isWinner ? (
-            <span className="text-[#2ECC71]">+1점 승리</span>
+            <span style={{ color: playerAccent }}>+1점 승리</span>
           ) : isDraw ? (
             <span className="text-[#9CA3AF]">무승부 (0점)</span>
           ) : (

@@ -44,7 +44,7 @@ export function SetupPhase({
 
   const isPlayer1 = player.id === 'player1';
   const accentHex = isPlayer1 ? '#D4A84B' : '#93B5D6';
-  const symbol = isPlayer1 ? 'P1 ●' : 'P2 ◆';
+  const symbol = isPlayer1 ? '●' : '◆';
   const beamVariant = isPlayer1 ? 'gold' : 'steel';
 
   const validation = useMemo(
@@ -127,7 +127,7 @@ export function SetupPhase({
                 className="font-mono font-semibold"
                 style={{ color: accentHex }}
               >
-                {symbol} · SETUP {stepNumber} / 2
+                준비 {stepNumber} / 2
               </span>
               <span aria-hidden="true">·</span>
               <span className="truncate">상대방은 화면을 보지 마세요</span>
@@ -147,7 +147,7 @@ export function SetupPhase({
             <div
               data-testid="setup-sum-readout"
               className={`font-display text-xl font-bold tabular-nums leading-tight sm:text-2xl ${
-                validation.isSumValid ? 'text-[#2ECC71]' : 'text-[#EF4444]'
+                validation.isSumValid ? 'text-[#F6EEDC]' : 'text-[#EF4444]'
               }`}
             >
               <CountUpNumber value={validation.sum} /> / {MAX_TOTAL_SUM}
@@ -216,14 +216,14 @@ export function SetupPhase({
               !validation.isAscendingValid
                 ? 'border-[#C0392B] bg-[#C0392B]/15 text-[#FCA5A5]'
                 : validation.isComplete
-                  ? 'border-[#2ECC71]/40 bg-[#2ECC71]/10 text-[#6EE7A0]'
+                  ? 'border-[#D9BE7E]/40 bg-[#D9BE7E]/10 text-[#EFDDB0]'
                   : 'border-[#283044] bg-[#0B0D14] text-[#B4BCCF]'
             }`}
           >
             {validation.isAscendingValid ? (
               <CheckCircle2
                 className={`h-3.5 w-3.5 shrink-0 ${
-                  validation.isComplete ? 'text-[#2ECC71]' : 'text-[#6B7280]'
+                  validation.isComplete ? 'text-[#D9BE7E]' : 'text-[#6B7280]'
                 }`}
                 aria-hidden="true"
               />
@@ -246,14 +246,14 @@ export function SetupPhase({
               !validation.isSumValid
                 ? 'border-[#C0392B] bg-[#C0392B]/15 text-[#FCA5A5]'
                 : validation.isComplete
-                  ? 'border-[#2ECC71]/40 bg-[#2ECC71]/10 text-[#6EE7A0]'
+                  ? 'border-[#D9BE7E]/40 bg-[#D9BE7E]/10 text-[#EFDDB0]'
                   : 'border-[#283044] bg-[#0B0D14] text-[#B4BCCF]'
             }`}
           >
             {validation.isSumValid ? (
               <CheckCircle2
                 className={`h-3.5 w-3.5 shrink-0 ${
-                  validation.isComplete ? 'text-[#2ECC71]' : 'text-[#6B7280]'
+                  validation.isComplete ? 'text-[#D9BE7E]' : 'text-[#6B7280]'
                 }`}
                 aria-hidden="true"
               />
@@ -276,14 +276,14 @@ export function SetupPhase({
               !validation.isDuplicateValid
                 ? 'border-[#C0392B] bg-[#C0392B]/15 text-[#FCA5A5]'
                 : validation.isComplete
-                  ? 'border-[#2ECC71]/40 bg-[#2ECC71]/10 text-[#6EE7A0]'
+                  ? 'border-[#D9BE7E]/40 bg-[#D9BE7E]/10 text-[#EFDDB0]'
                   : 'border-[#283044] bg-[#0B0D14] text-[#B4BCCF]'
             }`}
           >
             {validation.isDuplicateValid ? (
               <CheckCircle2
                 className={`h-3.5 w-3.5 shrink-0 ${
-                  validation.isComplete ? 'text-[#2ECC71]' : 'text-[#6B7280]'
+                  validation.isComplete ? 'text-[#D9BE7E]' : 'text-[#6B7280]'
                 }`}
                 aria-hidden="true"
               />

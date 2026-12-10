@@ -65,6 +65,6 @@ export function EnginePhone({ gameId, ...props }: EnginePhoneProps & { gameId: G
 }
 
 export const P_STYLE = {
-  p1: { symbol: 'P1 ●', accent: '#D4A84B', text: '#EAC46D', variant: 'gold' as const },
-  p2: { symbol: 'P2 ◆', accent: '#6B8CAE', text: '#93B5D6', variant: 'steel' as const },
+  p1: { symbol: '●', accent: '#D4A84B', text: '#EAC46D', variant: 'gold' as const },
+  p2: { symbol: '◆', accent: '#6B8CAE', text: '#93B5D6', variant: 'steel' as const },
 };

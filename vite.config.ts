@@ -16,6 +16,7 @@ export default defineConfig(({ mode }) => {
   return {
     // GitHub Pages(/dp/) 등 하위 경로에서도 동작하도록 상대 경로로 빌드
     base: './',
+    build: {rollupOptions: {input: {home: path.resolve(__dirname, 'index.html'), classroom: path.resolve(__dirname, 'class.html')}}},
     plugins: [
       react(),
       tailwindcss(),

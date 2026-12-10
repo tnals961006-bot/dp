@@ -45,7 +45,7 @@ export interface HSState {
   acted: Pair<boolean>;
   stayed: Pair<boolean>;
   showdown: ShowdownResult | null;
-  fold: { by: PlayerRole; winner: PlayerRole; pot: number } | null;
+  fold: { by: PlayerRole; winner: PlayerRole; pot: number; lastRaise?: number; revealed?: boolean } | null;
   logs: { round: number; target: number; pot: number; winner: PlayerRole | null; summary: string }[];
   lastAction: string | null;
   winner: PlayerRole | null;
@@ -57,6 +57,7 @@ export type HSAction =
   | { type: 'CALL' }
   | { type: 'RAISE'; amount: number }
   | { type: 'FOLD' }
+  | { type: 'SHOW_HAND'; round: number }
   | { type: 'HIT' }
   | { type: 'STAY' }
   | { type: 'FINISH_ROUND' }
@@ -176,7 +177,7 @@ export const hitStayEngine: MultiplayerGameEngine<HSState, HSAction> = {
               ...s,
               phase: 'fold-result',
               chips: { ...s.chips, [opp]: s.chips[opp] + pot },
-              fold: { by: actor, winner: opp, pot },
+              fold: { by: actor, winner: opp, pot, lastRaise: Math.max(0, s.streetBets[opp] - s.streetBets[actor]) },
               logs: [...s.logs, { round: s.round, target: s.target ?? 0, pot, winner: opp, summary: `폴드 · +${pot}칩` }],
               lastAction: '폴드!',
             },
@@ -259,6 +260,12 @@ export const hitStayEngine: MultiplayerGameEngine<HSState, HSAction> = {
         };
       }
 
+      case 'SHOW_HAND': {
+        if (s.phase !== 'fold-result' || !s.fold || s.fold.winner !== actor || s.fold.revealed || action.round !== s.round)
+          return { error: '이번 라운드의 폴드 승자만 패를 공개할 수 있습니다.' };
+        return { state: { ...s, fold: { ...s.fold, revealed: true } } };
+      }
+
       case 'FINISH_ROUND': {
         if (s.phase !== 'showdown' && s.phase !== 'fold-result') return { error: '라운드가 끝나지 않았습니다.' };
         const bankrupt = s.chips.p1 <= 0 || s.chips.p2 <= 0;
@@ -297,8 +304,8 @@ export const hitStayEngine: MultiplayerGameEngine<HSState, HSAction> = {
     const cardsPublic = (role: PlayerRole) =>
       s.hands[role].map((c, index) => ({
         id: `${s.round}-${role}-${index}`,
-        faceUp: c.faceUp,
-        value: c.faceUp || revealAll ? c.value : null,
+        faceUp: c.faceUp || !!(s.fold?.revealed && s.fold.winner === role),
+        value: c.faceUp || revealAll || (s.fold?.revealed && s.fold.winner === role) ? c.value : null,
       }));
     return {
       phase: s.phase,

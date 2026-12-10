@@ -1,3 +1,4 @@
+import type { DecisiveMoment } from '../utils/decisiveMomentBuilders';
 import type { GameId } from '../games/types';
 import type { EngineOutcome } from './engine';
 import type { PlayerRole } from './types';
@@ -9,6 +10,7 @@ export type SeriesPhase = 'draft-ban' | 'ban-reveal' | 'draft-pick' | 'lineup-re
   | 'in-game' | 'set-result' | 'series-finished';
 type Pair<T> = Record<PlayerRole, T>;
 export interface SeriesSlot {
+  moment?: DecisiveMoment;
   gameId: GameId;
   pickedBy: PlayerRole | 'both' | 'random';
   winner: PlayerRole | null;
@@ -139,7 +141,7 @@ export function advanceSeries(s: SeriesHostState, now: number, rng = Math.random
   return { ...s, deadline: null, phase: s.phase === 'ban-reveal' ? 'draft-pick' : s.phase };
 }
 
-export function finishSet(s: SeriesHostState, result: EngineOutcome | 'draw', now: number): SeriesHostState {
+export function finishSet(s: SeriesHostState, result: EngineOutcome | 'draw', now: number, moment?: DecisiveMoment | null): SeriesHostState {
   if (s.phase !== 'in-game') return s;
   const wins = { ...s.wins };
   const i = s.currentSetIndex;
@@ -150,6 +152,7 @@ export function finishSet(s: SeriesHostState, result: EngineOutcome | 'draw', no
   } else {
     slot.winner = result.winner;
     slot.summary = result.summary;
+    if (moment && moment.gameId === slot.gameId) slot.moment = moment;
     wins[result.winner]++;
   }
   const seriesWinner = slot.winner && wins[slot.winner] === 2 ? slot.winner : null;

@@ -1,3 +1,4 @@
+import { DecisiveMomentCard, type DecisiveMoment } from '../common/DecisiveMomentCard';
 import { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
@@ -41,6 +42,7 @@ export function PhoneRoomView({ role, roomSync, sound }: PhoneRoomViewProps) {
   const enginePublic = safeParse<unknown>(publicState?.gameViewJson);
   const inSync = (privateState?.sessionId ?? 0) === (publicState?.sessionId ?? 0);
   const enginePrivate = inSync ? safeParse<unknown>(privateState?.gameViewJson) : null;
+  const moment = safeParse<DecisiveMoment>(publicState?.momentJson);
   const series = safeParse<SeriesPublicView>(publicState?.seriesViewJson);
   const mine = inSync ? safeParse<SeriesPrivateView>(privateState?.seriesViewJson) : null;
   const lastMove = !!series && showingLastMove(series);
@@ -378,6 +380,9 @@ export function PhoneRoomView({ role, roomSync, sound }: PhoneRoomViewProps) {
             최종 점수 {publicState.scores.p1} : {publicState.scores.p2}
           </p>
         </BorderBeamCard>
+      )}
+      {!series && publicState?.stage === 'result' && moment && (
+        <DecisiveMomentCard moment={moment} names={publicState.names} />
       )}
       {publicState && !roomSync.paused && canReturnToLobby(publicState) && (
         <button

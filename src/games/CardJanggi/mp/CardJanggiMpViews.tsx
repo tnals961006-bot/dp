@@ -225,7 +225,7 @@ export function CardJanggiMpDisplay({
   useEffect(() => {
     if (prevPhase.current !== v.phase) {
       if (v.phase === 'round-over') sound.roundWin();
-      if (v.phase === 'finished') sound.gameVictory();
+      if (v.phase === 'finished') sound.dramaticReveal();
       if (v.phase === 'playing' && prevPhase.current !== 'playing')
         sound.cardFlip();
     }

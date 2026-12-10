@@ -74,7 +74,6 @@ export function PointGomokuDisplayView({
 
   const finishCountdown = () => {
     if (mode === 'multiplayer-display') {
-      sound.cardFlip();
       onCountdownEnd?.();
       return;
     }
@@ -369,7 +368,7 @@ export function PointGomokuDisplayView({
                 seconds={3}
                 size={168}
                 label="A · B · C 동시 입찰 공개"
-                onTick={(sec) => sound.countdownTick(sec)}
+                onTick={(sec) => mode === 'multiplayer-display' ? sound.heartbeatTick(sec) : sound.countdownTick(sec)}
                 onComplete={finishCountdown}
               />
               <button

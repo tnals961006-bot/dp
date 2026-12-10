@@ -1,3 +1,4 @@
+import { DecisiveMomentCard } from '../common/DecisiveMomentCard';
 import { useEffect, useRef, useState } from 'react';
 import { Crown, LockKeyhole, Shuffle, Trophy } from 'lucide-react';
 import { getGameById } from '../../games/registry';
@@ -23,6 +24,11 @@ const isBan = (s: SeriesPublicView) => s.phase === 'draft-ban' || s.phase === 'b
 const isDraft = (s: SeriesPublicView) => isBan(s) || s.phase === 'draft-pick' || s.counting;
 const isReplay = (s: SeriesPublicView) => s.phase === 'set-result' && !!s.lineup[s.currentSetIndex].draws
   && !s.lineup[s.currentSetIndex].winner;
+
+function lastMoment(s: SeriesPublicView) {
+  if (s.phase === 'series-finished') return s.lineup[s.currentSetIndex]?.moment;
+  if (s.phase === 'set-result' && !isReplay(s)) return s.lineup[s.currentSetIndex - 1]?.moment;
+}
 
 function SeriesEmblem({ gameId, className }: { gameId: GameId; className: string }) {
   return <GameEmblem gameId={gameId} className={className} accent={gameId === 'formula-light' ? '#93B5D6' : undefined} />;
@@ -98,7 +104,7 @@ function Countdown({ deadline, sound }: { deadline: number; sound: SoundEffects 
     const id = window.setInterval(() => setN(read()), 80);
     return () => window.clearInterval(id);
   }, [deadline]);
-  useEffect(() => { audio.current.countdownTick(n); }, [n]);
+  useEffect(() => { audio.current.heartbeatTick(n); }, [n]);
   return (
     <div className="final-count" role="status">
       <strong className="hdp-count-pop font-display" key={n}>{n}</strong>
@@ -157,11 +163,19 @@ export function SeriesDisplay({ s, names, paused, sound }: {
 }) {
   const [season, setSeason] = useState<Record<PlayerRole, number> | null>(null);
   const played = useRef('');
+  const moment = lastMoment(s);
   const draft = isDraft(s);
   const ban = isBan(s);
   const submitted = ban ? s.banSubmitted : s.pickSubmitted;
   const champion = s.seriesWinner;
   const last = s.lineup[s.currentSetIndex - 1];
+  const count = Number(submitted.p1) + Number(submitted.p2);
+  const previous = useRef({ count, ban, id:s.id });
+  useEffect(() => {
+    const prev = previous.current;
+    if (prev.id === s.id && prev.ban === ban && count > prev.count) sound.lockAction();
+    previous.current = { count, ban, id:s.id };
+  }, [count, ban, sound, s.id]);
   useEffect(() => {
     const key = s.id + s.phase + s.counting;
     if (played.current === key) return;
@@ -170,8 +184,8 @@ export function SeriesDisplay({ s, names, paused, sound }: {
       try { setSeason(recordFinal(window.localStorage, s, names)); } catch { setSeason(null); }
       fireConfetti(champion, false);
       sound.gameVictory();
-    } else if (s.phase === 'set-result') sound.roundWin();
-    else if (!s.counting && (s.phase === 'ban-reveal' || s.phase === 'lineup-reveal')) sound.reveal();
+    } else if (s.phase === 'set-result' && !isReplay(s)) sound.roundWin();
+    else if (!s.counting && (s.phase === 'ban-reveal' || s.phase === 'lineup-reveal')) sound.dramaticReveal();
   }, [s, names, sound, champion]);
 
   return (
@@ -198,7 +212,12 @@ export function SeriesDisplay({ s, names, paused, sound }: {
           {!draft && <Score s={s} />}
         </div>
       </header>
-      {draft ? <DraftTiles s={s} /> : <Lineup s={s} names={names} />}
+      {draft ? <DraftTiles s={s} /> : moment ? (
+        <div className="final-recap">
+          <Lineup s={s} names={names} />
+          <DecisiveMomentCard moment={moment} names={names} tv />
+        </div>
+      ) : <Lineup s={s} names={names} />}
       <footer>
         <p>{paused ? '연결을 기다리고 있습니다. 원래 브라우저에서 이어서 진행하세요.' : dealer(s, names)}</p>
         {champion && <small>{season ? `이 TV의 시즌 전적　● ${season.p1}승　·　◆ ${season.p2}승` : '이 기기에서 전적을 저장할 수 없습니다.'}</small>}
@@ -219,6 +238,7 @@ export function SeriesPhone({ s, mine, role, names, paused, send }: {
   const color = ban ? '#D13838' : P_STYLE[role].text;
   const champion = s.seriesWinner;
   const next = s.currentSetIndex + 1;
+  const moment = lastMoment(s);
   const draft = isDraft(s);
   return (
     <section className="flex flex-col gap-3 pb-24 sm:pb-4" data-testid="series-phone" data-phase={s.phase}>
@@ -278,6 +298,13 @@ export function SeriesPhone({ s, mine, role, names, paused, send }: {
         )
       ) : (
         <>
+          {moment && <DecisiveMomentCard moment={moment} names={names} />}
+          <button type="button" className="final-start font-kr-display" disabled={paused || s.deadline !== null || !mine.canAct}
+            onClick={() => send({ type: 'SERIES', command: champion ? 'RESET' : 'START_SET' })}>
+            {champion ? '새 결승전 시작' : isReplay(s) ? '동일 세트 재경기' : `${next}세트 시작`}
+          </button>
+          {champion && <button className="min-h-12 border border-[#A98444] text-[#F5DC93]" type="button" disabled={paused}
+            onClick={() => send({ type: 'SERIES', command: 'LOBBY' })}>대기실로 돌아가기</button>}
           {s.lineup.map((slot, i) => (
             <div key={slot.gameId} className="flex items-center gap-3 border border-[#A98444]/60 bg-[#171411] p-3 text-[#F6EEDC]">
               <SeriesEmblem gameId={slot.gameId} className="h-11 w-11 shrink-0" />
@@ -291,12 +318,6 @@ export function SeriesPhone({ s, mine, role, names, paused, send }: {
               </div>
             </div>
           ))}
-          <button type="button" className="final-start font-kr-display" disabled={paused || s.deadline !== null || !mine.canAct}
-            onClick={() => send({ type: 'SERIES', command: champion ? 'RESET' : 'START_SET' })}>
-            {champion ? '새 결승전 시작' : isReplay(s) ? '동일 세트 재경기' : `${next}세트 시작`}
-          </button>
-          {champion && <button className="min-h-12 border border-[#A98444] text-[#F5DC93]" type="button" disabled={paused}
-            onClick={() => send({ type: 'SERIES', command: 'LOBBY' })}>대기실로 돌아가기</button>}
         </>
       )}
     </section>

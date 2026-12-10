@@ -59,11 +59,8 @@ export function GradationDisplay({ view, names, sound, onAction }: EngineDisplay
   useEffect(() => {
     if (prevPhase.current && prevPhase.current !== v.phase) {
       if (v.phase === 'round-reveal' || v.phase === 'sd-reveal') {
-        const last = v.history[v.history.length - 1];
-        if (v.phase === 'round-reveal' && last?.winner) sound.roundWin();
-        else sound.reveal();
-      } else if (v.phase === 'finished') sound.gameVictory();
-      else if (v.phase === 'turn-second' || v.phase === 'turn-first') sound.cardFlip();
+        sound.dramaticReveal();
+      } else if (v.phase === 'turn-second' || v.phase === 'turn-first') sound.cardFlip();
     }
     prevPhase.current = v.phase;
   }, [v.phase, v.history, sound]);

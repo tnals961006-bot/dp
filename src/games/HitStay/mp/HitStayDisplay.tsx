@@ -29,7 +29,7 @@ export interface HSPublicView {
   stayed: { p1: boolean; p2: boolean };
   hands: { p1: CardPub[]; p2: CardPub[] };
   showdown: ShowdownResult | null;
-  fold: { by: PlayerRole; winner: PlayerRole; pot: number } | null;
+  fold: import('./engine').HSState['fold'];
   logs: { round: number; winner: PlayerRole | null; summary: string }[];
   lastAction: string | null;
   winner: PlayerRole | null;
@@ -126,11 +126,7 @@ export function HitStayDisplay({
 
   useEffect(() => {
     if (prevPhase.current && prevPhase.current !== v.phase) {
-      if (v.phase === 'showdown') {
-        if (v.showdown?.winnerId) sound.roundWin();
-        else sound.reveal();
-      } else if (v.phase === 'fold-result') sound.reveal();
-      else if (v.phase === 'finished') sound.gameVictory();
+      if (v.phase === 'showdown' || v.phase === 'fold-result') sound.dramaticReveal();
       else if (
         v.phase === 'betting-1' ||
         v.phase === 'betting-2' ||

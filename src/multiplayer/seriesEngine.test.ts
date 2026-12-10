@@ -140,6 +140,7 @@ test('equation draw replays same slot, then hit-stay clinches 2-0 without double
     assert.equal(view(h).currentSetIndex, draw ? 0 : 1);
     assert.deepEqual(view(h).wins, { p1: 0, p2: draw ? 0 : 1 });
     assert.equal(view(h).lineup[0].draws, 1);
+    assert.equal(view(h).lineup[0].moment?.gameId, draw ? undefined : 'formula-light');
     assert.equal(h.publicSnapshot.gameViewJson, undefined);
   }
   h = play(h, 'p1', act('START_SET'));
@@ -151,6 +152,7 @@ test('equation draw replays same slot, then hit-stay clinches 2-0 without double
   }
   assert.equal(view(h).seriesWinner, 'p2');
   assert.equal(view(h).lineup[2].winner, null);
+  assert.equal(view(h).lineup[1].moment?.hidePrivateDetails, true);
   assert.equal(view(h).phase, 'series-finished');
   const done = advanceSeriesClock(restoreEngineViews(h), now + 3000);
   assert.deepEqual(done.publicSnapshot.pieces, { p1: 0, p2: 2 });

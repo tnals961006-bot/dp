@@ -43,6 +43,7 @@ export interface NumericActionBounds {
 }
 
 export interface PrivatePlayerState {
+  seriesViewJson?: string;
   sessionId?: number;
   canAct: boolean;
   prompt: string;
@@ -57,6 +58,7 @@ export interface PrivatePlayerState {
 }
 
 export interface PublicRoomState {
+  seriesViewJson?: string;
   sessionId?: number;
   roomCode: string;
   stage: RoomScreenStage;
@@ -77,6 +79,8 @@ export interface PublicRoomState {
 }
 
 export interface HostAuthoritativeState {
+  /** TV만 접근 가능한 밴·픽 원본. 각 화면에는 투영한 값만 전송한다. */
+  seriesJson?: string;
   roomCode: string;
   createdAt: number;
   stage: RoomScreenStage;

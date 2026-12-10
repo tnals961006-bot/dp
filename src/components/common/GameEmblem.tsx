@@ -4,6 +4,7 @@ import { GAME_ICON_BODIES, GAME_ICON_VIEWBOX, type GameIconKey } from './gameIco
 
 interface GameEmblemProps {
   gameId: GameId;
+  accent?: string;
   className?: string;
 }
 
@@ -74,8 +75,8 @@ function MetalHexEmblem({
   );
 }
 
-export function GameEmblem({ gameId, className = 'h-10 w-10' }: GameEmblemProps) {
-  return <MetalHexEmblem icon={gameId} accent={GAME_ACCENT[gameId]} className={className} />;
+export function GameEmblem({ gameId, accent, className = 'h-10 w-10' }: GameEmblemProps) {
+  return <MetalHexEmblem icon={gameId} accent={accent ?? GAME_ACCENT[gameId]} className={className} />;
 }
 
 export function BrandCrest({ className = 'h-8 w-8' }: { className?: string }) {

@@ -18,7 +18,10 @@ import {
 import { writeSavedSession } from '../multiplayer/roomSession';
 import { isConnectionError, onRoomResume } from '../multiplayer/roomResume';
 import type { GameId } from '../games/types';
+import { safeParse } from '../multiplayer/engine';
+import type { SeriesHostState } from '../multiplayer/seriesEngine';
 import {
+  advanceSeriesClock,
   applyValidatedInput,
   createInitialHostState,
   createUniqueInputId,
@@ -508,6 +511,35 @@ export function useRoomSync(initialSession: SavedRoomSession | null): UseRoomSyn
     };
   }, [restoring, attachPhoneListeners, attachDisplayListeners, connect, stopSession]);
 
+  // TV만 공개 시점을 결정한다. 잠금 해제나 새로고침으로 늦어진 타이머도 원본부터 재검사한다.
+  const deadline = safeParse<SeriesHostState>(hostState?.seriesJson)?.deadline;
+  useEffect(() => {
+    if (role !== 'display' || !roomCode || !online || restoring || deadline == null) return;
+    const db = getRealtimeDb();
+    if (!db) return;
+    let timer: number;
+    const tick = () => {
+      window.clearTimeout(timer);
+      const host = hostStateRef.current;
+      if (!roomActive.current || !host || host.roomCode !== roomCode ||
+          safeParse<SeriesHostState>(host.seriesJson)?.deadline !== deadline) return;
+      const now = Date.now();
+      if (now < deadline) {
+        timer = window.setTimeout(tick, deadline - now);
+        return;
+      }
+      const next = advanceSeriesClock(host, now);
+      if (next === host) return;
+      hostStateRef.current = next;
+      setHostState(next);
+      setPublicState(next.publicSnapshot);
+      void writeDisplaySnapshots(db, roomCode, next).catch(onRoomError);
+    };
+    tick();
+    const unbind = onRoomResume(tick);
+    return () => { unbind(); window.clearTimeout(timer); };
+  }, [deadline, role, roomCode, online, restoring, onRoomError]);
+
   // Cleanup subscriptions on unmount
   useEffect(() => {
     return () => {
@@ -565,7 +597,7 @@ export function useRoomSync(initialSession: SavedRoomSession | null): UseRoomSyn
       const db = getRealtimeDb();
       if (!db) return;
 
-      if (hostStateRef.current.stage !== 'lobby') return;
+      if (hostStateRef.current.stage !== 'lobby' || hostStateRef.current.seriesJson) return;
       const nextHost = roomLobby(hostStateRef.current, gameId);
       hostStateRef.current = nextHost;
       setHostState(nextHost);
@@ -578,7 +610,7 @@ export function useRoomSync(initialSession: SavedRoomSession | null): UseRoomSyn
   const displayStartSelectedGame = useCallback(async () => {
     if (role !== 'display' || !roomCode || !hostStateRef.current) return;
     const current = hostStateRef.current;
-    if (current.stage !== 'lobby' || !current.selectedGame ||
+    if (current.seriesJson || current.stage !== 'lobby' || !current.selectedGame ||
         !onlineRef.current || !presenceRef.current.p1?.connected || !presenceRef.current.p2?.connected) return;
     const db = getRealtimeDb();
     if (!db) return;
@@ -677,7 +709,7 @@ export function useRoomSync(initialSession: SavedRoomSession | null): UseRoomSyn
   );
 
   const displayReturnToLobby = useCallback(async () => {
-    if (role !== 'display' || !roomCode || !hostStateRef.current) return;
+    if (role !== 'display' || !roomCode || !hostStateRef.current || hostStateRef.current.seriesJson) return;
     const current = hostStateRef.current;
     const db = getRealtimeDb();
     if (!db) return;
@@ -704,7 +736,7 @@ export function useRoomSync(initialSession: SavedRoomSession | null): UseRoomSyn
     }
   }, [stopSession, role, roomCode]);
 
-  const paused = publicState?.stage === 'game' && (!online || !presence.display?.connected ||
+  const paused = (publicState?.stage === 'game' || !!publicState?.seriesViewJson) && (!online || !presence.display?.connected ||
     !presence.p1?.connected || !presence.p2?.connected);
 
   return {

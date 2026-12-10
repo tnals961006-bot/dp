@@ -135,6 +135,7 @@ export function EquationMpDisplay({ view, names, sound, onAction }: EngineDispla
               </p>
               <p className="font-sans text-sm text-[#CBD2E1]">{v.endReason}</p>
               <button
+                data-tv-advance=""
                 type="button"
                 onClick={() => {
                   sound.click();

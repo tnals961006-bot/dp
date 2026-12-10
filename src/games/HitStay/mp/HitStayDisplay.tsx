@@ -94,6 +94,7 @@ function ActionButton({
 }) {
   return (
     <button
+      data-tv-advance=""
       type="button"
       onClick={onClick}
       className={`inline-flex min-h-[54px] items-center justify-center px-9 font-sans text-base font-bold transition-all whitespace-nowrap ${

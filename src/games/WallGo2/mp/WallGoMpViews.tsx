@@ -246,6 +246,7 @@ export function WallGoMpDisplay({
                 무승부 · {v.endReason}
               </p>
               <button
+                data-tv-advance=""
                 type="button"
                 onClick={() => {
                   sound.click();

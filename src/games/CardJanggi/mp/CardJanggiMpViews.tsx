@@ -311,6 +311,7 @@ export function CardJanggiMpDisplay({
                 {v.outcome.reason === 'capture-king' ? '王 포획' : '본진 입성'})
               </p>
               <button
+                data-tv-advance=""
                 type="button"
                 onClick={() => {
                   sound.click();

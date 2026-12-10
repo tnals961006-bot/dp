@@ -94,8 +94,7 @@ export function DisplayRoomView({ roomSync, sound }: DisplayRoomViewProps) {
 
   const origin = typeof window !== 'undefined' ? window.location.origin : 'https://localhost';
   const pathname = typeof window !== 'undefined' ? window.location.pathname : '/';
-  const joinRole: Role = !connected.p1 ? 'p1' : 'p2';
-  const joinUrl = buildRoomJoinUrl(origin, pathname, roomCode, joinRole);
+  const joinUrl = buildRoomJoinUrl(origin, pathname, roomCode);
   const shortUrl = `${window.location.host}${pathname.replace(/\/$/, '')}`;
 
   const soundButton = !audioUnlocked ? (

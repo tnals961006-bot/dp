@@ -70,7 +70,7 @@ export default function App() {
     enabled: roomSync.role !== 'p1' && roomSync.role !== 'p2',
   });
 
-  // Detect StandbyME QR auto-join query (?room=XXXX&role=p1|p2) on initial load
+  // TV의 공용 QR로 입장할 때는 실제 자리 배정 후 해당 이름을 사용한다.
   useEffect(() => {
     if (qrHandledRef.current || typeof window === 'undefined') return;
     const parsed = parseRoomJoinQuery(window.location.search);
@@ -80,9 +80,13 @@ export default function App() {
     setInitialQrJoin(parsed);
     setConnectionMode('multiplayer');
 
-    const defaultName =
-      parsed.role === 'p1' ? players.player1.name : players.player2.name;
-    void roomSync.joinRoomAsPlayer(parsed.roomCode, parsed.role, defaultName);
+    void roomSync.joinRoomAsPlayer(parsed.roomCode, {
+      role: 'auto',
+      preferred: parsed.role,
+      names: { p1: players.player1.name, p2: players.player2.name },
+    }).then((joined) => {
+      if (joined) setInitialQrJoin(null);
+    });
 
     // Clean address bar query cleanly after capturing room & role
     try {

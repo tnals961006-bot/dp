@@ -22,27 +22,17 @@ export function MultiplayerHub({
   onSwitchToLocalMode,
   initialQrJoin = null,
 }: MultiplayerHubProps) {
-  const [p1Code, setP1Code] = useState<string>(
-    initialQrJoin?.role === 'p1' ? initialQrJoin.roomCode : ''
-  );
-  const [p2Code, setP2Code] = useState<string>(
-    initialQrJoin?.role === 'p2' ? initialQrJoin.roomCode : ''
-  );
+  const [p1Code, setP1Code] = useState<string>(initialQrJoin?.roomCode ?? '');
+  const [p2Code, setP2Code] = useState<string>(initialQrJoin?.roomCode ?? '');
   const [p1Name, setP1Name] = useState<string>(players.player1.name);
   const [p2Name, setP2Name] = useState<string>(players.player2.name);
 
-  useEffect(() => {
-    if (!initialQrJoin) return;
-    if (initialQrJoin.role === 'p1') {
-      setP1Code(initialQrJoin.roomCode);
-    } else if (initialQrJoin.role === 'p2') {
-      setP2Code(initialQrJoin.roomCode);
-    }
-  }, [initialQrJoin]);
-
   const [joinRole, setJoinRole] = useState<'p1' | 'p2'>(initialQrJoin?.role === 'p2' ? 'p2' : 'p1');
   useEffect(() => {
-    if (initialQrJoin?.role === 'p1' || initialQrJoin?.role === 'p2') setJoinRole(initialQrJoin.role);
+    if (!initialQrJoin) return;
+    setP1Code(initialQrJoin.roomCode);
+    setP2Code(initialQrJoin.roomCode);
+    setJoinRole(initialQrJoin.role ?? 'p1');
   }, [initialQrJoin]);
 
   // Active room view routing (auto-restored on refresh via localStorage)
@@ -65,7 +55,15 @@ export function MultiplayerHub({
   const isBusy = roomSync.status === 'connecting';
   const base = import.meta.env.BASE_URL;
 
-  // 폰으로 들어가기: 자리 하나를 골라 이름·코드 입력 (QR로 왔으면 자리와 코드가 미리 채워짐)
+  if (initialQrJoin && isBusy) {
+    return (
+      <p role="status" data-testid="qr-autojoin-notice" className="border-l-2 border-[#D9BE7E] pl-3 text-sm text-[#E9DDBF]">
+        방 <strong className="font-display tabular-nums text-[#F3E3B8]">{initialQrJoin.roomCode}</strong>에서 내 자리를 확인하고 있어요…
+      </p>
+    );
+  }
+
+  // 방 번호를 직접 입력할 때는 선택한 자리에만 입장한다.
   const code = joinRole === 'p1' ? p1Code : p2Code;
   const setCode = joinRole === 'p1' ? setP1Code : setP2Code;
   const name = joinRole === 'p1' ? p1Name : p2Name;
@@ -74,13 +72,6 @@ export function MultiplayerHub({
 
   return (
     <div className="flex flex-1 flex-col gap-6 sm:gap-8">
-      {initialQrJoin && (
-        <p role="status" data-testid="qr-autojoin-notice" className="border-l-2 border-[#D9BE7E] pl-3 text-sm text-[#E9DDBF]">
-          QR로 들어왔어요. 방 <strong className="font-display tabular-nums text-[#F3E3B8]">{initialQrJoin.roomCode}</strong>,{' '}
-          {initialQrJoin.role === 'p1' ? '플레이어 1' : '플레이어 2'} 자리가 채워져 있어요. 아래 <strong>입장하기</strong>만 누르세요.
-        </p>
-      )}
-
       {!roomSync.isConfigured && (
         <div role="status" data-testid="firebase-placeholder-banner" className="flex flex-col gap-3 border-l-2 border-[#D13838] pl-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-2 text-sm text-[#E9DDBF]">
@@ -196,7 +187,7 @@ export function MultiplayerHub({
             disabled={isBusy || !isValidRoomCode(code)}
             onClick={() => {
               sound.click();
-              void roomSync.joinRoomAsPlayer(code, joinRole, name);
+              void roomSync.joinRoomAsPlayer(code, { role: joinRole, name });
             }}
             className="mt-5 flex h-14 w-full items-center justify-center gap-2 border font-kr-display text-lg font-black transition-colors disabled:cursor-not-allowed disabled:opacity-35"
             style={{ borderColor: roleColor, color: roleColor, background: 'linear-gradient(180deg, rgba(42,33,19,0.6), rgba(16,12,9,0.8))' }}

@@ -36,29 +36,35 @@ export function BettingControls({
   }, [maxRaise, actorId]);
 
   const isP1 = actorId === 'player1';
-  const symbol = isP1 ? 'P1 ●' : 'P2 ◆';
+  const symbol = isP1 ? '●' : '◆';
   const beamVariant = isP1 ? 'gold' : 'steel';
+  const effectiveRaise = Math.min(selectedRaise, Math.max(1, maxRaise));
+  const totalRaiseCommit = callAmount + effectiveRaise;
 
   return (
     <div className="border-t border-[#283044] pt-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#8B93A7]">
+      <div className="flex flex-wrap items-center justify-between gap-2 font-sans text-xs text-[#9CA3AF]">
         <span>
-          <strong className={isP1 ? 'text-[#D4A84B]' : 'text-[#93B5D6]'}>
+          <strong
+            className={`font-kr-display font-bold ${
+              isP1 ? 'text-[#EAC46D]' : 'text-[#93B5D6]'
+            }`}
+          >
             {symbol} {actorName}
           </strong>{' '}
-          베팅 액션 선택 (길게 눌러 확정)
+          베팅 선택 (길게 눌러 확정)
         </span>
-        <span className="font-mono tabular-nums">
-          {callAmount > 0 ? `콜 필요: ${callAmount}칩` : '추가 콜 금액 없음'}
+        <span className="font-display tabular-nums text-[#CBD2E1]">
+          {callAmount > 0 ? `콜 필요 ${callAmount}칩` : '추가 콜 없음'}
           {maxRaise > 0
             ? ` · 최대 레이즈 +${maxRaise}칩`
             : ' · 추가 레이즈 불가'}
         </span>
       </div>
 
-      {/* Main Action Row (>= 56px thumb-friendly HoldToConfirmButtons) */}
+      {/* 엄지 조작 베팅 액션 행 (최소 높이 56px) */}
       <div className="mt-3 grid grid-cols-1 gap-2.5 lg:grid-cols-12">
-        {/* Check / Call */}
+        {/* 체크 / 콜 */}
         <div className="lg:col-span-4">
           <HoldToConfirmButton
             variant={beamVariant}
@@ -70,13 +76,16 @@ export function BettingControls({
           >
             <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>
-              {callAmount > 0 ? `콜 (+${callAmount}칩)` : '체크 (0칩)'}
+              {callAmount > 0 ? `콜 (+${callAmount}칩)` : '체크'}
             </span>
           </HoldToConfirmButton>
         </div>
 
-        {/* Raise Selector + HoldToConfirm Button */}
-        <div className="flex flex-col gap-2 border border-[#283044] bg-[#0B0D14] p-2 sm:flex-row sm:items-center lg:col-span-5">
+        {/* 레이즈 금액 선택 + 확정 */}
+        <div
+          className="flex flex-col gap-2 border border-[#2C344A] bg-[#0B0D14] p-2 sm:flex-row sm:items-center lg:col-span-5"
+          style={{ boxShadow: 'inset 0 1px 0 rgba(255, 240, 200, 0.12)' }}
+        >
           <div
             className="grid flex-1 grid-cols-5 gap-1"
             role="group"
@@ -94,11 +103,16 @@ export function BettingControls({
                     sound.click();
                     setSelectedRaise(amt);
                   }}
-                  className={`min-h-[44px] border font-mono text-xs font-bold tabular-nums transition-colors disabled:opacity-30 ${
+                  className={`min-h-[44px] border font-display text-sm font-bold tabular-nums transition-all disabled:opacity-30 ${
                     active
-                      ? 'border-[#D4A84B] bg-[#D4A84B]/20 text-[#D4A84B]'
-                      : 'border-[#283044] bg-[#141824] text-[#B4BCCF] hover:border-[#4A5268]'
+                      ? 'border-[#EAC46D] bg-gradient-to-b from-[#EAC46D]/25 to-[#C89B3C]/10 text-[#EAC46D]'
+                      : 'border-[#283044] bg-[#12151F] text-[#9CA3AF] hover:border-[#4A5268] hover:text-[#F6EEDC]'
                   }`}
+                  style={
+                    active
+                      ? { boxShadow: 'inset 0 1px 0 rgba(255, 240, 200, 0.28)' }
+                      : undefined
+                  }
                 >
                   +{amt}
                 </button>
@@ -106,11 +120,16 @@ export function BettingControls({
             })}
           </div>
 
-          <div className="sm:w-[164px] shrink-0">
+          <div className="shrink-0 sm:w-[172px]">
             <HoldToConfirmButton
               variant="gold"
               disabled={maxRaise < 1}
               className="min-h-[56px]"
+              hint={
+                maxRaise >= 1
+                  ? `총 ${totalRaiseCommit}칩 투입 · 0.6초 길게 누르기`
+                  : '추가 레이즈 불가'
+              }
               onConfirm={() => {
                 if (maxRaise < 1) return;
                 sound.playPiece();
@@ -118,14 +137,12 @@ export function BettingControls({
               }}
             >
               <TrendingUp className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>
-                레이즈 (+{Math.min(selectedRaise, Math.max(1, maxRaise))}칩)
-              </span>
+              <span>레이즈 (+{effectiveRaise}칩)</span>
             </HoldToConfirmButton>
           </div>
         </div>
 
-        {/* Fold (Red HoldToConfirm to prevent accidental taps) */}
+        {/* 폴드 */}
         <div className="lg:col-span-3">
           <HoldToConfirmButton
             variant="red"
@@ -136,7 +153,7 @@ export function BettingControls({
             }}
           >
             <Flag className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>폴드 (포기)</span>
+            <span>폴드</span>
           </HoldToConfirmButton>
         </div>
       </div>

@@ -16,73 +16,206 @@ interface HSPrivateView {
   canHit: boolean;
 }
 
-function Panel({ children }: { children: React.ReactNode }) {
-  return <div className="border border-[#283044] bg-[#141824] p-4">{children}</div>;
+function Panel({
+  children,
+  highlight = false,
+}: {
+  children: React.ReactNode;
+  highlight?: boolean;
+}) {
+  const inner = (
+    <div
+      className="border border-[#2C344A] bg-[#10131D] p-4"
+      style={{
+        backgroundImage:
+          'linear-gradient(180deg, rgba(255,240,200,0.03) 0%, transparent 35%)',
+        boxShadow: 'inset 0 1px 0 rgba(255, 240, 200, 0.16)',
+      }}
+    >
+      {children}
+    </div>
+  );
+
+  if (!highlight) return inner;
+  return (
+    <div className="hdp-goldline">
+      <div
+        className="bg-[#10131D] p-4"
+        style={{
+          backgroundImage:
+            'radial-gradient(75% 65% at 50% 0%, rgba(212, 168, 75, 0.12), transparent 70%)',
+          boxShadow: 'inset 0 1px 0 rgba(255, 240, 200, 0.22)',
+        }}
+      >
+        {children}
+      </div>
+    </div>
+  );
 }
 
-export function HitStayPhone({ role, view, publicView, names, sound, send }: EnginePhoneProps) {
+export function HitStayPhone({
+  role,
+  view,
+  publicView,
+  names,
+  sound,
+  send,
+}: EnginePhoneProps) {
   const me = view as HSPrivateView | null;
   const pub = publicView as HSPublicView | null;
   if (!me || !pub) return null;
+
   const st = P_STYLE[role];
   const opp: PlayerRole = role === 'p1' ? 'p2' : 'p1';
   const myTurn = pub.turn === role;
   const betting = pub.phase === 'betting-1' || pub.phase === 'betting-2';
+  const winnerRole: PlayerRole | null = pub.showdown?.winnerId
+    ? pub.showdown.winnerId === 'player1'
+      ? 'p1'
+      : 'p2'
+    : null;
+
+  const fillRatio =
+    pub.target !== null && pub.target > 0
+      ? Math.min(100, Math.round((me.sum / pub.target) * 100))
+      : 0;
 
   return (
-    <div className="flex flex-col gap-3">
-      <Panel>
-        <div className="flex items-center justify-between text-sm">
-          <span className="font-bold" style={{ color: st.text }}>
+    <div className="flex flex-col gap-3 pb-24 sm:pb-4">
+      {/* 상단 현황 패널 */}
+      <Panel highlight={myTurn}>
+        <div className="flex items-center justify-between font-sans text-xs">
+          <span
+            className="font-kr-display text-sm font-bold"
+            style={{ color: st.text }}
+          >
             {st.symbol} {names[role]}
           </span>
-          <span className="font-mono tabular-nums text-[#B4BCCF]">
-            내 칩 <b className="text-[#F3F4F6]">{pub.chips[role]}</b> · 상대 {pub.chips[opp]} · 팟 {pub.pot}
+          <span className="tabular-nums text-[#9CA3AF]">
+            내 칩{' '}
+            <b className="font-display text-sm text-[#F6EEDC]">
+              {pub.chips[role]}
+            </b>{' '}
+            · 상대{' '}
+            <span className="font-display text-[#CBD2E1]">
+              {pub.chips[opp]}
+            </span>{' '}
+            · 팟{' '}
+            <span className="font-display text-[#EAC46D]">{pub.pot}</span>
           </span>
         </div>
-        <div className="mt-3 flex items-end justify-between">
+
+        <div className="mt-3 flex items-end justify-between border-t border-[#283044]/80 pt-3">
           <div>
-            <p className="text-xs text-[#8B93A7]">한계 숫자</p>
-            <p className="font-display text-4xl font-bold text-[#D4A84B]">{pub.target ?? '—'}</p>
+            <p className="font-sans text-xs font-medium text-[#9CA3AF]">
+              한계 숫자
+            </p>
+            <p className="mt-0.5 font-display text-4xl font-bold tabular-nums leading-none text-[#EAC46D]">
+              {pub.target ?? '—'}
+            </p>
           </div>
+
           {me.hand.length > 0 && (
             <div className="text-right">
-              <p className="text-xs text-[#8B93A7]">내 합계</p>
-              <p className={`font-display text-4xl font-bold ${me.bust ? 'text-[#E74C3C]' : 'text-[#F3F4F6]'}`}>
+              <p className="font-sans text-xs font-medium text-[#9CA3AF]">
+                내 합계
+              </p>
+              <p
+                className={`mt-0.5 font-display text-4xl font-bold tabular-nums leading-none ${
+                  me.bust ? 'text-[#FCA5A5]' : 'text-[#F6EEDC]'
+                }`}
+              >
                 {me.sum}
-                {me.bust && <span className="ml-1 text-base">BUST</span>}
+                {me.bust && (
+                  <span className="ml-1.5 border border-[#D13838] bg-[#D13838]/25 px-1.5 py-0.5 font-sans text-xs font-bold text-[#FCA5A5]">
+                    버스트
+                  </span>
+                )}
               </p>
             </div>
           )}
         </div>
-        <p className="mt-2 text-sm font-semibold text-[#F3F4F6]">
-          {pub.phase === 'dice-roll' && (pub.firstMover === role ? '내가 선공! 주사위를 굴리세요' : '선공이 주사위를 굴리는 중…')}
-          {betting && (myTurn ? '내 베팅 차례' : '상대가 베팅 중…')}
-          {pub.phase === 'hit-stay' && (myTurn ? 'HIT 할까, STAY 할까?' : pub.stayed[role] ? 'STAY 완료 · 상대 진행 중…' : '상대가 고르는 중…')}
-          {pub.phase === 'showdown' && (pub.showdown?.winnerId ? (pub.showdown.winnerId === (role === 'p1' ? 'player1' : 'player2') ? '쇼다운 승리!' : '쇼다운 패배') : '팟 반분')}
-          {pub.phase === 'fold-result' && (pub.fold?.winner === role ? '상대 폴드! 팟 획득' : '폴드했습니다')}
-          {pub.phase === 'tie-decision' && '동점! 서든데스 라운드'}
-          {pub.phase === 'finished' && (pub.winner === role ? '🏆 최종 승리!' : '경기 종료 · 다음엔 꼭!')}
+
+        {/* 한계 근접 게이지 바 */}
+        {pub.target !== null && me.hand.length > 0 && (
+          <div className="mt-2.5 h-1.5 w-full overflow-hidden bg-[#1A2030]">
+            <div
+              className="h-full transition-all duration-200"
+              style={{
+                width: `${fillRatio}%`,
+                backgroundColor: me.bust ? '#D13838' : st.accent,
+              }}
+            />
+          </div>
+        )}
+
+        <p className="mt-3 font-sans text-sm font-semibold text-[#F6EEDC]">
+          {pub.phase === 'dice-roll' &&
+            (pub.firstMover === role
+              ? '내가 선공입니다 · 주사위를 굴려 한계 숫자를 정하세요'
+              : `${names[pub.firstMover]}이(가) 주사위를 굴리는 중`)}
+          {betting && (myTurn ? '내 베팅 차례입니다' : '상대가 베팅 중')}
+          {pub.phase === 'hit-stay' &&
+            (myTurn
+              ? 'HIT 또는 STAY를 선택하세요'
+              : pub.stayed[role]
+                ? 'STAY 확정 · 상대 진행 중'
+                : '상대가 선택 중')}
+          {pub.phase === 'showdown' &&
+            (winnerRole
+              ? winnerRole === role
+                ? '쇼다운 승리 · 팟 획득'
+                : '쇼다운 패배'
+              : '무승부 · 팟 반분')}
+          {pub.phase === 'fold-result' &&
+            (pub.fold?.winner === role
+              ? '상대 폴드 · 팟 획득'
+              : '폴드했습니다')}
+          {pub.phase === 'tie-decision' && '보유 칩 동점 · 서든데스 라운드'}
+          {pub.phase === 'finished' &&
+            (pub.winner === role ? '최종 승리' : '경기 종료')}
         </p>
       </Panel>
 
+      {/* 내 보유 카드 */}
       {me.hand.length > 0 && (
         <Panel>
-          <p className="mb-2 text-xs text-[#8B93A7]">내 카드 (뒷면 카드는 나만 보임)</p>
+          <p className="mb-2.5 font-sans text-xs text-[#9CA3AF]">
+            내 카드 (비공개 카드는 내 화면에서만 표시)
+          </p>
           <div className="flex flex-wrap gap-2">
             {me.hand.map((c) => (
-              <PlayingCard key={c.id} card={c} showValue ownerAccent={st.accent} compact />
+              <PlayingCard
+                key={c.id}
+                card={c}
+                showValue
+                ownerAccent={st.accent}
+                compact
+              />
             ))}
           </div>
         </Panel>
       )}
 
+      {/* 선공 주사위 굴리기 */}
       {pub.phase === 'dice-roll' && pub.firstMover === role && (
-        <button type="button" onClick={() => { sound.click(); send({ type: 'ROLL' }); }} className="min-h-[56px] bg-[#D4A84B] text-lg font-bold text-[#0B0D14]">
-          🎲 주사위 굴리기
+        <button
+          type="button"
+          onClick={() => {
+            sound.click();
+            send({ type: 'ROLL' });
+          }}
+          className="min-h-[56px] bg-gradient-to-b from-[#EAC46D] to-[#C89B3C] font-sans text-base font-bold text-[#0B0D14] transition-all hover:brightness-105"
+          style={{
+            boxShadow:
+              'inset 0 1px 0 rgba(255, 248, 225, 0.5), 0 10px 24px -8px rgba(212, 168, 75, 0.45)',
+          }}
+        >
+          한계 숫자 주사위 굴리기
         </button>
       )}
 
+      {/* 베팅 조작 */}
       {betting && myTurn && (
         <Panel>
           <BettingControls
@@ -98,24 +231,60 @@ export function HitStayPhone({ role, view, publicView, names, sound, send }: Eng
         </Panel>
       )}
 
+      {/* HIT / STAY 조작 */}
       {pub.phase === 'hit-stay' && myTurn && (
-        <div className="grid grid-cols-2 gap-2">
-          <HoldToConfirmButton variant="emerald" disabled={!me.canHit} onConfirm={() => { sound.cardFlip(); send({ type: 'HIT' }); }} className="min-h-[64px]">
-            HIT (카드 받기)
+        <div className="grid grid-cols-2 gap-2.5">
+          <HoldToConfirmButton
+            variant={role === 'p1' ? 'gold' : 'steel'}
+            disabled={!me.canHit}
+            onConfirm={() => {
+              sound.cardFlip();
+              send({ type: 'HIT' });
+            }}
+            className="min-h-[64px]"
+            hint="카드 1장 받기 · 0.6초 길게 누르기"
+          >
+            <span className="font-display text-lg font-bold tracking-wider">
+              HIT
+            </span>
           </HoldToConfirmButton>
-          <HoldToConfirmButton variant={role === 'p1' ? 'gold' : 'steel'} onConfirm={() => send({ type: 'STAY' })} className="min-h-[64px]">
-            STAY (멈추기)
+          <HoldToConfirmButton
+            variant={role === 'p1' ? 'steel' : 'gold'}
+            onConfirm={() => send({ type: 'STAY' })}
+            className="min-h-[64px]"
+            hint="현재 패 고정 · 0.6초 길게 누르기"
+          >
+            <span className="font-display text-lg font-bold tracking-wider">
+              STAY
+            </span>
           </HoldToConfirmButton>
         </div>
       )}
 
+      {/* 라운드 종료 후 다음 단계 */}
       {(pub.phase === 'showdown' || pub.phase === 'fold-result') && (
-        <button type="button" onClick={() => send({ type: 'FINISH_ROUND' })} className="min-h-[48px] bg-[#D4A84B] font-bold text-[#0B0D14]">
+        <button
+          type="button"
+          onClick={() => send({ type: 'FINISH_ROUND' })}
+          className="min-h-[54px] bg-gradient-to-b from-[#EAC46D] to-[#C89B3C] font-sans text-base font-bold text-[#0B0D14] transition-all hover:brightness-105"
+          style={{
+            boxShadow: 'inset 0 1px 0 rgba(255, 248, 225, 0.5)',
+          }}
+        >
           다음으로
         </button>
       )}
+
+      {/* 동점 서든데스 */}
       {pub.phase === 'tie-decision' && (
-        <button type="button" onClick={() => send({ type: 'SUDDEN' })} className="min-h-[48px] bg-[#C0392B] font-bold text-white">
+        <button
+          type="button"
+          onClick={() => send({ type: 'SUDDEN' })}
+          className="min-h-[54px] bg-[#D13838] font-sans text-base font-bold text-[#F6EEDC] transition-all hover:brightness-110"
+          style={{
+            boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.25)',
+          }}
+        >
           서든데스 라운드
         </button>
       )}

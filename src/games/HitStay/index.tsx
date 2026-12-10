@@ -41,6 +41,8 @@ import { PlayingCard } from './PlayingCard';
 import { DiceStage } from './DiceStage';
 import { BettingControls } from './BettingControls';
 
+const BASE_URL = import.meta.env.BASE_URL;
+
 export function HitStayGame({
   players,
   sound,
@@ -62,7 +64,7 @@ export function HitStayGame({
     player2: [],
   });
 
-  // Betting street state
+  // 베팅 단계 상태
   const [turnPlayer, setTurnPlayer] = useState<PlayerId>('player1');
   const [streetBets, setStreetBets] = useState<Record<PlayerId, number>>({
     player1: 0,
@@ -73,13 +75,13 @@ export function HitStayGame({
     player2: false,
   });
 
-  // HIT / STAY phase state
+  // HIT / STAY 단계 상태
   const [stayed, setStayed] = useState<Record<PlayerId, boolean>>({
     player1: false,
     player2: false,
   });
 
-  // Outcome & History state
+  // 결과 및 히스토리 상태
   const [showdownResult, setShowdownResult] = useState<ShowdownResult | null>(
     null
   );
@@ -97,7 +99,7 @@ export function HitStayGame({
   const firstMover = getFirstMoverForRound(round);
   const isSuddenDeath = round > TOTAL_ROUNDS;
 
-  // Vibrate on active turn change
+  // 차례 전환 진동
   useEffect(() => {
     if (
       phase === 'betting-1' ||
@@ -108,7 +110,7 @@ export function HitStayGame({
     }
   }, [phase, turnPlayer, round]);
 
-  // Trigger 3-2-1 CountdownRing before Showdown 3D card flip
+  // 쇼다운 카운트다운 트리거
   useEffect(() => {
     const key = phase === 'showdown' ? `showdown-${round}` : null;
     if (key && lastShowdownKeyRef.current !== key) {
@@ -155,7 +157,7 @@ export function HitStayGame({
           target: currentTarget,
           pot: currentPot,
           winnerId: result.winnerId,
-          summary: `${result.p1Summary.sum} vs ${result.p2Summary.sum} · ${
+          summary: `${result.p1Summary.sum} : ${result.p2Summary.sum} · ${
             result.winnerId
               ? `${players[result.winnerId].name} +${currentPot}칩`
               : '팟 반분'
@@ -168,7 +170,7 @@ export function HitStayGame({
     [firstMover, players, round]
   );
 
-  // Step 1: Dice rolled -> collect Ante + deal 3 cards each
+  // 1단계: 주사위 결과 확정 -> 참가비 차감 및 초기 카드 3장 배분
   const handleDiceRolled = useCallback(
     (rolledTarget: number) => {
       const freshDeck = createShuffledDeck();
@@ -355,7 +357,7 @@ export function HitStayGame({
     setPhase('fold-result');
   }, [players, pot, round, target, turnPlayer]);
 
-  // Step 4: HIT / STAY Actions
+  // 4단계: HIT / STAY 선택
   const handleHit = useCallback(() => {
     if (phase !== 'hit-stay' || deck.length === 0) return;
     const actor = turnPlayer;
@@ -428,7 +430,7 @@ export function HitStayGame({
     turnPlayer,
   ]);
 
-  // Proceed to Next Round or End Match
+  // 다음 라운드 진행 또는 경기 종료
   const handleFinishRound = useCallback(() => {
     sound.click();
     const isBankrupt = chips.player1 <= 0 || chips.player2 <= 0;
@@ -525,22 +527,31 @@ export function HitStayGame({
     isBettingPhase || phase === 'hit-stay' ? turnPlayer : null;
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-4 px-1">
-      {/* HERO TOP HUD: P1 Chips (BorderBeamCard) | TARGET & POT | P2 Chips (BorderBeamCard) */}
+    <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-4 px-1 pb-24 sm:pb-4">
+      {/* 상단 HUD: 참가자 1 칩 | 한계 숫자 & 현재 팟 | 참가자 2 칩 */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-12 sm:items-stretch">
-        {/* Player 1 Chips */}
+        {/* 참가자 1 보유 칩 */}
         <BorderBeamCard
           active={activeTurnHighlighted === 'player1'}
           variant="gold"
           className="sm:col-span-3"
           innerClassName="flex items-center justify-between px-4 py-3 sm:flex-col sm:items-start"
         >
-          <div className="flex items-center gap-1.5 text-xs">
-            <span className="font-bold text-[#D4A84B]">
-              P1 ● {players.player1.name}
+          <div className="flex items-center gap-2 text-xs">
+            <img
+              src={`${BASE_URL}piece-gold-3d.webp`}
+              alt=""
+              aria-hidden="true"
+              className="h-5 w-5 object-contain"
+              onError={(e) => {
+                e.currentTarget.style.display = 'none';
+              }}
+            />
+            <span className="font-kr-display font-bold text-[#EAC46D]">
+              ● {players.player1.name}
             </span>
             <span className="text-[#6B7280]">·</span>
-            <span className="text-[11px] text-[#8B93A7]">
+            <span className="font-sans text-[11px] text-[#9CA3AF]">
               {firstMover === 'player1' ? '선공' : '후공'}
             </span>
           </div>
@@ -548,105 +559,138 @@ export function HitStayGame({
             <Coins className="h-4 w-4 text-[#D4A84B]" aria-hidden="true" />
             <span
               data-testid="chips-p1"
-              className="text-3xl font-bold text-[#D4A84B]"
+              className="font-display text-3xl font-bold tabular-nums text-[#EAC46D]"
             >
-              <CountUpNumber value={chips.player1} />
+              <CountUpNumber value={chips.player1} className="font-display" />
             </span>
-            <span className="text-xs text-[#8B93A7]">칩</span>
+            <span className="font-sans text-xs text-[#9CA3AF]">칩</span>
           </div>
         </BorderBeamCard>
 
-        {/* Center Highlight: TARGET & POT */}
+        {/* 중앙 핵심 지표: 한계 숫자 & 현재 팟 */}
         <div className="grid grid-cols-2 gap-3 sm:col-span-6">
-          <div className="flex flex-col items-center justify-center border border-[#D4A84B]/55 bg-[#141824] px-3 py-2.5 text-center">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-[#D4A84B]">
-              <Target className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>한계 숫자 (TARGET)</span>
-            </div>
+          <div className="hdp-goldline">
             <div
-              data-testid="hud-target"
-              className="mt-1 font-mono text-4xl font-bold tabular-nums text-[#F3F4F6] sm:text-5xl"
+              className="flex h-full flex-col items-center justify-center bg-[#10131D] px-3 py-2.5 text-center"
+              style={{
+                backgroundImage:
+                  'radial-gradient(80% 70% at 50% 0%, rgba(234, 196, 109, 0.14), transparent 70%)',
+                boxShadow: 'inset 0 1px 0 rgba(255, 240, 200, 0.24)',
+              }}
             >
-              {target !== null ? target : '—'}
+              <div className="flex items-center gap-1.5 font-sans text-xs font-semibold text-[#EAC46D]">
+                <Target className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>한계 숫자</span>
+              </div>
+              <div
+                data-testid="hud-target"
+                className="mt-1 font-display text-4xl font-bold tabular-nums text-[#F6EEDC] sm:text-5xl"
+              >
+                {target !== null ? target : '—'}
+              </div>
             </div>
           </div>
 
-          <div className="flex flex-col items-center justify-center border border-[#2ECC71]/45 bg-[#141824] px-3 py-2.5 text-center">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-[#2ECC71]">
-              <Coins className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>현재 팟 (POT)</span>
+          <div
+            className="flex flex-col items-center justify-center border border-[#2C344A] bg-[#10131D] px-3 py-2.5 text-center"
+            style={{
+              backgroundImage:
+                'radial-gradient(80% 70% at 50% 0%, rgba(93, 162, 232, 0.1), transparent 70%)',
+              boxShadow: 'inset 0 1px 0 rgba(255, 240, 200, 0.16)',
+            }}
+          >
+            <div className="flex items-center gap-1.5 font-sans text-xs font-semibold text-[#CBD2E1]">
+              <Coins
+                className="h-4 w-4 shrink-0 text-[#D4A84B]"
+                aria-hidden="true"
+              />
+              <span>현재 팟</span>
             </div>
             <div
               data-testid="hud-pot"
-              className="mt-1 text-4xl font-bold text-[#2ECC71] sm:text-5xl"
+              className="mt-1 font-display text-4xl font-bold tabular-nums text-[#EAC46D] sm:text-5xl"
             >
-              <CountUpNumber value={pot} />
+              <CountUpNumber value={pot} className="font-display" />
             </div>
           </div>
         </div>
 
-        {/* Player 2 Chips */}
+        {/* 참가자 2 보유 칩 */}
         <BorderBeamCard
           active={activeTurnHighlighted === 'player2'}
           variant="steel"
           className="sm:col-span-3"
           innerClassName="flex items-center justify-between px-4 py-3 sm:flex-col sm:items-end"
         >
-          <div className="flex items-center gap-1.5 text-xs">
-            <span className="text-[11px] text-[#8B93A7]">
+          <div className="flex items-center gap-2 text-xs">
+            <span className="font-sans text-[11px] text-[#9CA3AF]">
               {firstMover === 'player2' ? '선공' : '후공'}
             </span>
             <span className="text-[#6B7280]">·</span>
-            <span className="font-bold text-[#93B5D6]">
-              P2 ◆ {players.player2.name}
+            <span className="font-kr-display font-bold text-[#93B5D6]">
+              ◆ {players.player2.name}
             </span>
+            <img
+              src={`${BASE_URL}piece-blue-3d.webp`}
+              alt=""
+              aria-hidden="true"
+              className="h-5 w-5 object-contain"
+              onError={(e) => {
+                e.currentTarget.style.display = 'none';
+              }}
+            />
           </div>
           <div className="flex items-baseline gap-1.5 sm:mt-1.5">
             <span
               data-testid="chips-p2"
-              className="text-3xl font-bold text-[#93B5D6]"
+              className="font-display text-3xl font-bold tabular-nums text-[#93B5D6]"
             >
-              <CountUpNumber value={chips.player2} />
+              <CountUpNumber value={chips.player2} className="font-display" />
             </span>
-            <span className="text-xs text-[#8B93A7]">칩</span>
-            <Coins className="h-4 w-4 text-[#93B5D6]" aria-hidden="true" />
+            <span className="font-sans text-xs text-[#9CA3AF]">칩</span>
+            <Coins className="h-4 w-4 text-[#5DA2E8]" aria-hidden="true" />
           </div>
         </BorderBeamCard>
       </div>
 
-      {/* Phase Sub-Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border border-[#283044] bg-[#0B0D14] px-4 py-2.5 text-xs">
-        <div className="flex items-center gap-2 font-mono text-[#D4A84B]">
-          <span className="font-bold">
+      {/* 라운드 및 진행 단계 표시 바 */}
+      <div
+        className="flex flex-wrap items-center justify-between gap-2 border border-[#283044] bg-[#0E111A] px-4 py-2.5 font-sans text-xs"
+        style={{ boxShadow: 'inset 0 1px 0 rgba(255, 240, 200, 0.12)' }}
+      >
+        <div className="flex items-center gap-2">
+          <span className="font-bold text-[#EAC46D]">
             {isSuddenDeath
-              ? `SUDDEN DEATH R${round}`
-              : `ROUND ${round} / ${TOTAL_ROUNDS}`}
+              ? `서든데스 ${round}라운드`
+              : `${round} / ${TOTAL_ROUNDS} 라운드`}
           </span>
           <span className="text-[#4A5268]">·</span>
-          <span className="font-sans font-semibold text-[#F3F4F6]">
+          <span className="font-semibold text-[#F6EEDC]">
             {phase === 'dice-roll'
-              ? '① 목표 숫자 결정'
+              ? '1단계 · 한계 숫자 결정'
               : phase === 'betting-1'
-                ? '③ 1차 베팅'
+                ? '2단계 · 1차 베팅'
                 : phase === 'hit-stay'
-                  ? '④ HIT / STAY 단계'
+                  ? '3단계 · HIT / STAY 선택'
                   : phase === 'betting-2'
-                    ? '⑤ 2차 베팅'
+                    ? '4단계 · 2차 베팅'
                     : phase === 'showdown'
-                      ? '⑥ 쇼다운 (동시 공개)'
+                      ? '5단계 · 쇼다운 동시 공개'
                       : phase === 'fold-result'
-                        ? '폴드 종료'
+                        ? '폴드 라운드 종료'
                         : '최종 동점'}
           </span>
         </div>
 
-        <div className="font-mono tabular-nums text-[#8B93A7]">
-          남은 덱: {deck.length}장
+        <div className="tabular-nums text-[#9CA3AF]">
+          남은 카드{' '}
+          <strong className="font-display text-[#F6EEDC]">{deck.length}</strong>
+          장
           {carryOverPot > 0 ? ` · 이월 예정 ${carryOverPot}칩` : ''}
         </div>
       </div>
 
-      {/* PHASE 1: D8 Dice Roll */}
+      {/* 1단계: 8면체 한계 주사위 */}
       {phase === 'dice-roll' && (
         <DiceStage
           round={round}
@@ -661,31 +705,54 @@ export function HitStayGame({
         />
       )}
 
-      {/* PHASE 3 & 5: Betting 1 & Betting 2 (HoldToPeekBox for 2 Hidden Hole Cards) */}
+      {/* 2단계 & 4단계: 1차·2차 베팅 */}
       {isBettingPhase && target !== null && activeBetSummary && (
-        <div className="flex flex-1 flex-col justify-between gap-5 border border-[#283044] bg-[#141824] p-4 sm:p-6">
-          {/* Opponent Public Cards */}
+        <div
+          className="flex flex-1 flex-col justify-between gap-5 border border-[#2C344A] bg-[#10131D] p-4 sm:p-6"
+          style={{
+            backgroundImage:
+              'linear-gradient(180deg, rgba(255,240,200,0.03) 0%, transparent 28%)',
+            boxShadow: 'inset 0 1px 0 rgba(255, 240, 200, 0.16)',
+          }}
+        >
+          {/* 상대방 공개 패 */}
           {(() => {
             const oppId = getOpponentId(turnPlayer);
-            const oppAccent = oppId === 'player1' ? '#D4A84B' : '#93B5D6';
-            const oppSymbol = oppId === 'player1' ? 'P1 ●' : 'P2 ◆';
+            const oppAccent = oppId === 'player1' ? '#EAC46D' : '#93B5D6';
+            const oppSymbol = oppId === 'player1' ? '●' : '◆';
             const oppPublicSum = hands[oppId]
               .filter((c) => c.faceUp)
               .reduce((acc, c) => acc + c.value, 0);
 
             return (
-              <div className="border border-[#283044] bg-[#0B0D14] p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div
+                className="border border-[#283044] bg-[#0B0D14] p-4"
+                style={{
+                  boxShadow: 'inset 0 1px 0 rgba(255, 240, 200, 0.12)',
+                }}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 font-sans text-xs">
                   <div className="flex items-center gap-2">
-                    <span className="font-bold" style={{ color: oppAccent }}>
-                      상대: {oppSymbol} {players[oppId].name}
+                    <span
+                      className="font-kr-display font-bold"
+                      style={{ color: oppAccent }}
+                    >
+                      상대 · {oppSymbol} {players[oppId].name}
                     </span>
-                    <span className="text-[#8B93A7]">
-                      총 {hands[oppId].length}장 (공개 합계 {oppPublicSum})
+                    <span className="text-[#9CA3AF]">
+                      총 {hands[oppId].length}장 (공개 합계{' '}
+                      <strong className="font-display text-sm text-[#F6EEDC]">
+                        {oppPublicSum}
+                      </strong>
+                      )
                     </span>
                   </div>
-                  <span className="font-mono tabular-nums text-[#8B93A7]">
-                    이번 베팅 투입: {streetBets[oppId]}칩
+                  <span className="tabular-nums text-[#9CA3AF]">
+                    이번 베팅 투입{' '}
+                    <strong className="font-display text-sm text-[#F6EEDC]">
+                      {streetBets[oppId]}
+                    </strong>
+                    칩
                   </span>
                 </div>
 
@@ -704,32 +771,46 @@ export function HitStayGame({
             );
           })()}
 
-          {/* Active Player's Hand: Public Cards + HoldToPeekBox for 2 Hidden Cards */}
+          {/* 현재 차례 플레이어 패 + 길게 눌러 비공개 카드 확인 */}
           {(() => {
-            const myAccent = turnPlayer === 'player1' ? '#D4A84B' : '#93B5D6';
-            const mySymbol = turnPlayer === 'player1' ? 'P1 ●' : 'P2 ◆';
+            const myAccent = turnPlayer === 'player1' ? '#EAC46D' : '#93B5D6';
+            const mySymbol = turnPlayer === 'player1' ? '●' : '◆';
             const publicCards = hands[turnPlayer].filter((c) => c.faceUp);
             const hiddenCards = hands[turnPlayer].filter((c) => !c.faceUp);
+            const fillRatio = Math.min(
+              100,
+              Math.round((activeBetSummary.sum / Math.max(1, target)) * 100)
+            );
 
             return (
-              <div className="space-y-3 border border-[#283044] bg-[#0B0D14] p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div
+                className="space-y-3 border border-[#2C344A] bg-[#0B0D14] p-4"
+                style={{
+                  boxShadow: 'inset 0 1px 0 rgba(255, 240, 200, 0.16)',
+                }}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 font-sans text-xs">
                   <div className="flex items-center gap-2">
-                    <span className="font-bold" style={{ color: myAccent }}>
-                      내 패: {mySymbol} {players[turnPlayer].name}
+                    <span
+                      className="font-kr-display font-bold"
+                      style={{ color: myAccent }}
+                    >
+                      내 패 · {mySymbol} {players[turnPlayer].name}
                     </span>
-                    <span className="text-[#8B93A7]">
+                    <span className="text-[#9CA3AF]">
                       ({hands[turnPlayer].length}장 · 이번 베팅 투입{' '}
-                      {streetBets[turnPlayer]}칩)
+                      <strong className="font-display text-sm text-[#F6EEDC]">
+                        {streetBets[turnPlayer]}
+                      </strong>
+                      칩)
                     </span>
                   </div>
-                  <span className="font-mono tabular-nums text-[#8B93A7]">
-                    공개 카드 {publicCards.length}장 · 비공개 카드{' '}
-                    {hiddenCards.length}장
+                  <span className="tabular-nums text-[#9CA3AF]">
+                    공개 {publicCards.length}장 · 비공개 {hiddenCards.length}장
                   </span>
                 </div>
 
-                {/* Always-visible Public Cards */}
+                {/* 상시 공개 카드 */}
                 <div className="flex flex-wrap items-center gap-2.5">
                   {publicCards.map((card) => (
                     <PlayingCard
@@ -741,10 +822,10 @@ export function HitStayGame({
                   ))}
                 </div>
 
-                {/* Anti-Peeking HoldToPeekBox wrapping the 2 hidden cards & true sum */}
+                {/* 훔쳐보기 방지 홀드 박스 */}
                 <HoldToPeekBox
-                  label={`${mySymbol} 내 비공개 카드 ${hiddenCards.length}장 & 합계 (길게 눌러 확인)`}
-                  hint="거실 훔쳐보기 방지 · 손을 떼면 즉시 가려집니다"
+                  label={`${mySymbol} 내 비공개 카드 ${hiddenCards.length}장 및 전체 합계 확인`}
+                  hint="길게 누르는 동안만 표시되며 손을 떼면 즉시 가려집니다"
                   accentColor={myAccent}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-4">
@@ -761,26 +842,43 @@ export function HitStayGame({
 
                     <div
                       data-testid="active-hand-status"
-                      className="flex flex-col items-end gap-1 font-mono text-sm tabular-nums"
+                      className="flex min-w-[168px] flex-col items-end gap-1.5 font-sans text-sm tabular-nums"
                     >
-                      <span className="text-[#B4BCCF]">
+                      <span className="text-[#CBD2E1]">
                         내 전체 합계{' '}
-                        <strong className="text-2xl text-[#F3F4F6]">
+                        <strong className="font-display text-2xl font-bold text-[#F6EEDC]">
                           {activeBetSummary.sum}
                         </strong>{' '}
-                        / {target}
+                        / <span className="font-display">{target}</span>
                       </span>
+
+                      {/* 한계 근접 게이지 바 */}
+                      <div className="h-1.5 w-full overflow-hidden bg-[#1A2030]">
+                        <div
+                          className="h-full transition-all duration-200"
+                          style={{
+                            width: `${fillRatio}%`,
+                            backgroundColor: activeBetSummary.isBust
+                              ? '#D13838'
+                              : myAccent,
+                          }}
+                        />
+                      </div>
+
                       {activeBetSummary.isBust ? (
-                        <span className="inline-flex items-center gap-1 border border-[#C0392B] bg-[#C0392B]/25 px-2.5 py-0.5 text-xs font-bold text-[#FCA5A5]">
+                        <span className="inline-flex items-center gap-1 border border-[#D13838] bg-[#D13838]/20 px-2.5 py-0.5 text-xs font-bold text-[#FCA5A5]">
                           <AlertTriangle
                             className="h-3.5 w-3.5"
                             aria-hidden="true"
                           />
-                          BUST (+{Math.abs(activeBetSummary.margin)})
+                          버스트 (+{Math.abs(activeBetSummary.margin)})
                         </span>
                       ) : (
-                        <span className="text-xs font-semibold text-[#2ECC71]">
-                          여유 {activeBetSummary.margin}
+                        <span
+                          className="text-xs font-semibold"
+                          style={{ color: myAccent }}
+                        >
+                          한계까지 여유 {activeBetSummary.margin}
                         </span>
                       )}
                     </div>
@@ -803,14 +901,21 @@ export function HitStayGame({
         </div>
       )}
 
-      {/* PHASE 4: HIT / STAY (Fast Table — Public Cards + HoldToPeekBox for Active Player's 2 Hidden Cards) */}
+      {/* 3단계: HIT / STAY */}
       {phase === 'hit-stay' && target !== null && (
-        <div className="flex flex-1 flex-col justify-between gap-4 border border-[#283044] bg-[#141824] p-4 sm:p-6">
+        <div
+          className="flex flex-1 flex-col justify-between gap-4 border border-[#2C344A] bg-[#10131D] p-4 sm:p-6"
+          style={{
+            backgroundImage:
+              'linear-gradient(180deg, rgba(255,240,200,0.03) 0%, transparent 28%)',
+            boxShadow: 'inset 0 1px 0 rgba(255, 240, 200, 0.16)',
+          }}
+        >
           <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
             {(['player1', 'player2'] as const).map((pid) => {
               const isTurn = turnPlayer === pid && !stayed[pid];
-              const accent = pid === 'player1' ? '#D4A84B' : '#93B5D6';
-              const symbol = pid === 'player1' ? 'P1 ●' : 'P2 ◆';
+              const accent = pid === 'player1' ? '#EAC46D' : '#93B5D6';
+              const symbol = pid === 'player1' ? '●' : '◆';
               const publicCards = hands[pid].filter((c) => c.faceUp);
               const hiddenCards = hands[pid].filter((c) => !c.faceUp);
               const publicSum = publicCards.reduce(
@@ -818,6 +923,10 @@ export function HitStayGame({
                 0
               );
               const trueSummary = evaluateHand(hands[pid], target);
+              const fillRatio = Math.min(
+                100,
+                Math.round((trueSummary.sum / Math.max(1, target)) * 100)
+              );
 
               return (
                 <BorderBeamCard
@@ -826,30 +935,42 @@ export function HitStayGame({
                   variant={pid === 'player1' ? 'gold' : 'steel'}
                   innerClassName="flex flex-col justify-between gap-3 p-4"
                 >
-                  <div className="flex items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center justify-between gap-2 font-sans text-xs">
                     <div className="flex items-center gap-2">
-                      <span className="font-bold" style={{ color: accent }}>
+                      <span
+                        className="font-kr-display font-bold"
+                        style={{ color: accent }}
+                      >
                         {symbol} {players[pid].name}
                       </span>
                       {stayed[pid] ? (
-                        <span className="font-mono font-semibold text-[#2ECC71]">
-                          STAY 고정
+                        <span
+                          className="border px-1.5 py-0.5 text-[11px] font-bold"
+                          style={{
+                            borderColor: accent,
+                            color: accent,
+                          }}
+                        >
+                          STAY 확정
                         </span>
                       ) : isTurn ? (
-                        <span className="font-semibold text-[#F3F4F6]">
-                          · 현재 차례
+                        <span className="font-semibold text-[#F6EEDC]">
+                          · 선택 차례
                         </span>
                       ) : (
-                        <span className="text-[#6B7280]">· 대기</span>
+                        <span className="text-[#6B7280]">· 대기 중</span>
                       )}
                     </div>
 
-                    <span className="font-mono tabular-nums text-[#8B93A7]">
-                      총 {hands[pid].length}장 · 공개합 {publicSum}
+                    <span className="tabular-nums text-[#9CA3AF]">
+                      총 {hands[pid].length}장 · 공개 합{' '}
+                      <strong className="font-display text-sm text-[#F6EEDC]">
+                        {publicSum}
+                      </strong>
                     </span>
                   </div>
 
-                  {/* Public Cards */}
+                  {/* 카드 목록 */}
                   <div className="flex flex-wrap gap-2">
                     {publicCards.map((card) => (
                       <PlayingCard
@@ -872,11 +993,11 @@ export function HitStayGame({
                       ))}
                   </div>
 
-                  {/* Active Player's 2 Hidden Cards inside HoldToPeekBox */}
+                  {/* 현재 차례 플레이어의 비공개 카드 홀드 박스 */}
                   {isTurn ? (
                     <HoldToPeekBox
                       label={`${symbol} 내 비공개 카드 ${hiddenCards.length}장 확인 (길게 누르기)`}
-                      hint="손을 떼면 즉시 가려집니다 · 버스트해도 블러핑 가능"
+                      hint="손을 떼면 즉시 가려집니다 · 한계 초과 시에도 블러핑 가능"
                       accentColor={accent}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -891,18 +1012,34 @@ export function HitStayGame({
                             />
                           ))}
                         </div>
-                        <div className="text-right font-mono text-xs tabular-nums">
-                          <div className="text-[#F3F4F6]">
-                            전체 합계:{' '}
-                            <strong className="text-xl">{trueSummary.sum}</strong>{' '}
-                            / {target}
+                        <div className="min-w-[132px] text-right font-sans text-xs tabular-nums">
+                          <div className="text-[#F6EEDC]">
+                            전체 합계{' '}
+                            <strong className="font-display text-xl font-bold">
+                              {trueSummary.sum}
+                            </strong>{' '}
+                            / <span className="font-display">{target}</span>
+                          </div>
+                          <div className="mt-1 h-1.5 w-full overflow-hidden bg-[#1A2030]">
+                            <div
+                              className="h-full"
+                              style={{
+                                width: `${fillRatio}%`,
+                                backgroundColor: trueSummary.isBust
+                                  ? '#D13838'
+                                  : accent,
+                              }}
+                            />
                           </div>
                           {trueSummary.isBust ? (
-                            <div className="mt-0.5 font-bold text-[#EF4444]">
-                              BUST (+{Math.abs(trueSummary.margin)})
+                            <div className="mt-1 font-bold text-[#FCA5A5]">
+                              버스트 (+{Math.abs(trueSummary.margin)})
                             </div>
                           ) : (
-                            <div className="mt-0.5 font-semibold text-[#2ECC71]">
+                            <div
+                              className="mt-1 font-semibold"
+                              style={{ color: accent }}
+                            >
                               여유 {trueSummary.margin}
                             </div>
                           )}
@@ -910,7 +1047,7 @@ export function HitStayGame({
                       </div>
                     </HoldToPeekBox>
                   ) : (
-                    <div className="border-t border-[#283044]/70 pt-2 text-xs text-[#6B7280]">
+                    <div className="border-t border-[#283044]/70 pt-2 font-sans text-xs text-[#6B7280]">
                       비공개 카드 {hiddenCards.length}장 숨김 상태
                     </div>
                   )}
@@ -919,15 +1056,16 @@ export function HitStayGame({
             })}
           </div>
 
-          {/* HIT / STAY Bottom Action Bar (>= 56px) */}
+          {/* 하단 HIT / STAY 액션 바 */}
           <div className="border-t border-[#283044] pt-4">
-            <p className="mb-3 text-xs text-[#B4BCCF]">
+            <p className="mb-3 font-sans text-xs text-[#CBD2E1]">
               <strong
+                className="font-kr-display font-bold"
                 style={{
-                  color: turnPlayer === 'player1' ? '#D4A84B' : '#93B5D6',
+                  color: turnPlayer === 'player1' ? '#EAC46D' : '#93B5D6',
                 }}
               >
-                {turnPlayer === 'player1' ? 'P1 ●' : 'P2 ◆'}{' '}
+                {turnPlayer === 'player1' ? '●' : '◆'}{' '}
                 {players[turnPlayer].name}
               </strong>
               의 선택 · 한계 숫자를 초과해도 블러핑으로 계속 진행할 수 있습니다
@@ -938,45 +1076,71 @@ export function HitStayGame({
                 type="button"
                 disabled={deck.length === 0}
                 onClick={handleHit}
-                className={`inline-flex min-h-[56px] items-center justify-center gap-2 px-5 py-3 text-base font-bold transition-colors disabled:opacity-40 whitespace-nowrap ${
+                className={`inline-flex min-h-[56px] flex-col items-center justify-center px-5 py-2.5 font-sans transition-all disabled:opacity-40 whitespace-nowrap ${
                   turnPlayer === 'player1'
-                    ? 'bg-[#D4A84B] text-[#0B0D14] hover:bg-[#EAC46D]'
-                    : 'bg-[#6B8CAE] text-[#0B0D14] hover:bg-[#93B5D6]'
+                    ? 'bg-gradient-to-b from-[#EAC46D] to-[#C89B3C] text-[#0B0D14] hover:brightness-105'
+                    : 'bg-gradient-to-b from-[#93B5D6] to-[#5DA2E8] text-[#0B0D14] hover:brightness-105'
                 }`}
+                style={{
+                  boxShadow: 'inset 0 1px 0 rgba(255, 248, 225, 0.45)',
+                }}
               >
-                <Plus className="h-5 w-5 shrink-0" aria-hidden="true" />
-                <span>HIT (카드 +1)</span>
+                <span className="inline-flex items-center gap-1.5 font-display text-lg font-bold tracking-wider">
+                  <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>HIT</span>
+                </span>
+                <span className="text-[11px] font-semibold opacity-85">
+                  카드 1장 추가
+                </span>
               </button>
 
               <button
                 type="button"
                 onClick={handleStay}
-                className="inline-flex min-h-[56px] items-center justify-center gap-2 border border-[#2ECC71] bg-[#2ECC71]/15 px-5 py-3 text-base font-bold text-[#6EE7A0] transition-colors hover:bg-[#2ECC71] hover:text-[#0B0D14] whitespace-nowrap"
+                className="inline-flex min-h-[56px] flex-col items-center justify-center border border-[#D4A84B]/65 bg-[#12151F] px-5 py-2.5 font-sans text-[#F6EEDC] transition-all hover:border-[#EAC46D] hover:bg-[#191E2D] whitespace-nowrap"
+                style={{
+                  boxShadow: 'inset 0 1px 0 rgba(255, 240, 200, 0.22)',
+                }}
               >
-                <Hand className="h-5 w-5 shrink-0" aria-hidden="true" />
-                <span>STAY (고정)</span>
+                <span className="inline-flex items-center gap-1.5 font-display text-lg font-bold tracking-wider text-[#EAC46D]">
+                  <Hand className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>STAY</span>
+                </span>
+                <span className="text-[11px] font-medium text-[#9CA3AF]">
+                  현재 패 고정
+                </span>
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* PHASE 6: SHOWDOWN (CountdownRing -> 3D Card Flip -> CountUp Settlement) */}
+      {/* 5단계: 쇼다운 (동시 공개) */}
       {phase === 'showdown' && showdownResult && target !== null && (
-        <div className="flex flex-1 flex-col justify-between gap-5 border border-[#283044] bg-[#141824] p-4 sm:p-6">
+        <div
+          className="flex flex-1 flex-col justify-between gap-5 border border-[#2C344A] bg-[#10131D] p-4 sm:p-6"
+          style={{
+            backgroundImage:
+              'radial-gradient(60% 50% at 50% 0%, rgba(212, 168, 75, 0.08), transparent 70%)',
+            boxShadow: 'inset 0 1px 0 rgba(255, 240, 200, 0.16)',
+          }}
+        >
           {showdownCountdown ? (
             <div className="flex flex-1 flex-col items-center justify-center py-10 text-center">
               <CountdownRing
                 seconds={3}
                 size={168}
-                label="쇼다운 비공개 카드 동시 공개"
+                label="비공개 카드 동시 공개"
                 onTick={(sec) => sound.countdownTick(sec)}
                 onComplete={completeShowdownCountdown}
               />
               <button
                 type="button"
                 onClick={completeShowdownCountdown}
-                className="mt-5 min-h-[44px] border border-[#283044] bg-[#0B0D14] px-5 py-2 text-xs font-semibold text-[#B4BCCF] hover:border-[#D4A84B] hover:text-[#D4A84B]"
+                className="mt-5 min-h-[44px] border border-[#D4A84B]/50 bg-[#0B0D14] px-6 py-2 font-sans text-xs font-semibold text-[#EAC46D] transition-colors hover:border-[#EAC46D]"
+                style={{
+                  boxShadow: 'inset 0 1px 0 rgba(255, 240, 200, 0.16)',
+                }}
               >
                 즉시 공개
               </button>
@@ -996,45 +1160,53 @@ export function HitStayGame({
                     },
                   ] as const
                 ).map(({ pid, summary }) => {
-                  const accent = pid === 'player1' ? '#D4A84B' : '#93B5D6';
-                  const symbol = pid === 'player1' ? 'P1 ●' : 'P2 ◆';
+                  const accent = pid === 'player1' ? '#EAC46D' : '#93B5D6';
+                  const symbol = pid === 'player1' ? '●' : '◆';
                   const isWinner = showdownResult.winnerId === pid;
                   return (
                     <BorderBeamCard
                       key={pid}
                       active={isWinner}
                       variant={
-                        isWinner
-                          ? 'emerald'
-                          : summary.isBust
-                            ? 'red'
-                            : pid === 'player1'
-                              ? 'gold'
-                              : 'steel'
+                        summary.isBust
+                          ? 'red'
+                          : pid === 'player1'
+                            ? 'gold'
+                            : 'steel'
                       }
                       innerClassName="p-4"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span
-                          className="text-base font-bold"
+                          className="font-kr-display text-base font-bold"
                           style={{ color: accent }}
                         >
                           {symbol} {players[pid].name}
                         </span>
 
-                        <div className="flex items-center gap-2 font-mono text-xs tabular-nums">
-                          <span className="text-[#8B93A7]">
+                        <div className="flex items-center gap-2 font-sans text-xs tabular-nums">
+                          <span className="text-[#9CA3AF]">
                             {summary.cardCount}장
                           </span>
-                          <span className="text-2xl font-bold text-[#F3F4F6]">
-                            합계 <CountUpNumber value={summary.sum} />
+                          <span className="font-display text-2xl font-bold text-[#F6EEDC]">
+                            합계{' '}
+                            <CountUpNumber
+                              value={summary.sum}
+                              className="font-display"
+                            />
                           </span>
                           {summary.isBust ? (
-                            <span className="border border-[#C0392B] bg-[#C0392B]/25 px-2 py-0.5 font-bold text-[#FCA5A5]">
-                              BUST
+                            <span className="border border-[#D13838] bg-[#D13838]/25 px-2 py-0.5 font-bold text-[#FCA5A5]">
+                              버스트
                             </span>
                           ) : isWinner ? (
-                            <span className="font-bold text-[#2ECC71]">
+                            <span
+                              className="border px-2 py-0.5 font-bold"
+                              style={{
+                                borderColor: accent,
+                                color: accent,
+                              }}
+                            >
                               승리
                             </span>
                           ) : null}
@@ -1057,151 +1229,203 @@ export function HitStayGame({
                 })}
               </div>
 
-              {/* Verdict Box */}
-              <div className="border border-[#283044] bg-[#0B0D14] p-5 text-center">
-                {showdownResult.winnerId ? (
-                  <h3 className="text-2xl font-bold text-[#F3F4F6]">
-                    <span
-                      style={{
-                        color:
-                          showdownResult.winnerId === 'player1'
-                            ? '#D4A84B'
-                            : '#93B5D6',
-                      }}
-                    >
-                      {showdownResult.winnerId === 'player1' ? 'P1 ●' : 'P2 ◆'}{' '}
-                      {players[showdownResult.winnerId].name}
-                    </span>{' '}
-                    라운드 승리 (<CountUpNumber value={pot} prefix="+" suffix="칩" />)
-                  </h3>
-                ) : (
-                  <h3 className="text-2xl font-bold text-[#F3F4F6]">
-                    무승부 — 팟 반분 (각{' '}
-                    <CountUpNumber
-                      value={showdownResult.p1Award}
-                      prefix="+"
-                      suffix="칩"
-                    />
-                    )
-                  </h3>
-                )}
-                <p className="mt-1.5 text-xs text-[#B4BCCF]">
-                  {showdownResult.reasonLabel}
-                  {showdownResult.carryOverNextRound > 0
-                    ? ' · 홀수 나머지 1칩은 다음 라운드 팟으로 이월'
-                    : showdownResult.oddReturnedToFirstMover
-                      ? ` · 홀수 나머지 1칩은 선공(${players[firstMover].name}) 반환`
-                      : ''}
-                </p>
-
-                <button
-                  type="button"
-                  onClick={handleFinishRound}
-                  className="mt-5 inline-flex min-h-[56px] w-full max-w-sm items-center justify-center gap-2 bg-[#D4A84B] px-8 py-3 text-base font-bold text-[#0B0D14] transition-colors hover:bg-[#EAC46D] whitespace-nowrap"
+              {/* 라운드 판정 결과 박스 */}
+              <div className="hdp-goldline">
+                <div
+                  className="bg-[#0B0D14] p-5 text-center"
+                  style={{
+                    boxShadow: 'inset 0 1px 0 rgba(255, 240, 200, 0.2)',
+                  }}
                 >
-                  <span>
+                  {showdownResult.winnerId ? (
+                    <h3 className="font-kr-display text-2xl font-bold text-[#F6EEDC]">
+                      <span
+                        style={{
+                          color:
+                            showdownResult.winnerId === 'player1'
+                              ? '#EAC46D'
+                              : '#93B5D6',
+                        }}
+                      >
+                        {showdownResult.winnerId === 'player1' ? '●' : '◆'}{' '}
+                        {players[showdownResult.winnerId].name}
+                      </span>{' '}
+                      라운드 승리 (
+                      <CountUpNumber
+                        value={pot}
+                        prefix="+"
+                        suffix="칩"
+                        className="font-display text-[#EAC46D]"
+                      />
+                      )
+                    </h3>
+                  ) : (
+                    <h3 className="font-kr-display text-2xl font-bold text-[#F6EEDC]">
+                      무승부 — 팟 반분 (각{' '}
+                      <CountUpNumber
+                        value={showdownResult.p1Award}
+                        prefix="+"
+                        suffix="칩"
+                        className="font-display text-[#EAC46D]"
+                      />
+                      )
+                    </h3>
+                  )}
+                  <p className="mt-1.5 font-sans text-xs text-[#CBD2E1]">
+                    {showdownResult.reasonLabel}
+                    {showdownResult.carryOverNextRound > 0
+                      ? ' · 홀수 나머지 1칩은 다음 라운드 팟으로 이월'
+                      : showdownResult.oddReturnedToFirstMover
+                        ? ` · 홀수 나머지 1칩은 선공(${players[firstMover].name}) 반환`
+                        : ''}
+                  </p>
+
+                  <p className="mt-3 font-sans text-[11px] text-[#9CA3AF]">
                     {isMatchOverNext
-                      ? '최종 결과 확인'
-                      : `다음 라운드 (${round + 1}R)`}
-                  </span>
-                  <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-                </button>
+                      ? '모든 정규 라운드가 종료되었습니다'
+                      : `${round + 1}라운드 준비 완료`}
+                  </p>
+
+                  <button
+                    type="button"
+                    onClick={handleFinishRound}
+                    className="mt-2 inline-flex min-h-[54px] w-full max-w-sm items-center justify-center gap-2 bg-gradient-to-b from-[#EAC46D] to-[#C89B3C] px-8 py-3 font-sans text-base font-bold text-[#0B0D14] transition-all hover:brightness-105 whitespace-nowrap"
+                    style={{
+                      boxShadow:
+                        'inset 0 1px 0 rgba(255, 248, 225, 0.5), 0 10px 24px -8px rgba(212, 168, 75, 0.45)',
+                    }}
+                  >
+                    <span>다음으로</span>
+                    <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  </button>
+                </div>
               </div>
             </>
           )}
         </div>
       )}
 
-      {/* FOLD RESULT SCREEN */}
+      {/* 폴드 결과 화면 */}
       {phase === 'fold-result' && foldSummary && (
-        <div className="flex flex-1 flex-col items-center justify-center border border-[#283044] bg-[#141824] p-8 text-center">
-          <div className="flex h-14 w-14 items-center justify-center border border-[#C0392B] bg-[#0B0D14]">
-            <Flag className="h-6 w-6 text-[#C0392B]" aria-hidden="true" />
-          </div>
-          <h3 className="mt-4 text-2xl font-bold text-[#F3F4F6]">
-            {players[foldSummary.foldedBy].name} 폴드 —{' '}
-            <span
+        <div className="hdp-goldline flex flex-1 flex-col">
+          <div
+            className="flex flex-1 flex-col items-center justify-center bg-[#10131D] p-8 text-center"
+            style={{ boxShadow: 'inset 0 1px 0 rgba(255, 240, 200, 0.18)' }}
+          >
+            <div className="flex h-14 w-14 items-center justify-center border border-[#D13838] bg-[#0B0D14]">
+              <Flag className="h-6 w-6 text-[#D13838]" aria-hidden="true" />
+            </div>
+            <h3 className="font-kr-display mt-4 text-2xl font-bold text-[#F6EEDC]">
+              {players[foldSummary.foldedBy].name} 폴드 —{' '}
+              <span
+                style={{
+                  color:
+                    foldSummary.winnerId === 'player1' ? '#EAC46D' : '#93B5D6',
+                }}
+              >
+                {foldSummary.winnerId === 'player1' ? '●' : '◆'}{' '}
+                {players[foldSummary.winnerId].name}
+              </span>{' '}
+              <CountUpNumber
+                value={foldSummary.awardedPot}
+                prefix="+"
+                suffix="칩"
+                className="font-display text-[#EAC46D]"
+              />{' '}
+              획득
+            </h3>
+            <p className="mt-1.5 font-sans text-xs text-[#9CA3AF]">
+              비공개 카드는 공개되지 않고 즉시 라운드가 종료되었습니다.
+            </p>
+            <button
+              type="button"
+              onClick={handleFinishRound}
+              className="mt-6 inline-flex min-h-[54px] w-full max-w-sm items-center justify-center gap-2 bg-gradient-to-b from-[#EAC46D] to-[#C89B3C] px-8 py-3 font-sans text-base font-bold text-[#0B0D14] transition-all hover:brightness-105 whitespace-nowrap"
               style={{
-                color:
-                  foldSummary.winnerId === 'player1' ? '#D4A84B' : '#93B5D6',
+                boxShadow:
+                  'inset 0 1px 0 rgba(255, 248, 225, 0.5), 0 10px 24px -8px rgba(212, 168, 75, 0.45)',
               }}
             >
-              {foldSummary.winnerId === 'player1' ? 'P1 ●' : 'P2 ◆'}{' '}
-              {players[foldSummary.winnerId].name}
-            </span>{' '}
-            <CountUpNumber
-              value={foldSummary.awardedPot}
-              prefix="+"
-              suffix="칩"
-            />{' '}
-            획득
-          </h3>
-          <p className="mt-1.5 text-xs text-[#8B93A7]">
-            비공개 카드는 공개되지 않고 즉시 라운드가 종료되었습니다.
-          </p>
-          <button
-            type="button"
-            onClick={handleFinishRound}
-            className="mt-6 inline-flex min-h-[56px] w-full max-w-sm items-center justify-center gap-2 bg-[#D4A84B] px-8 py-3 text-base font-bold text-[#0B0D14] transition-colors hover:bg-[#EAC46D] whitespace-nowrap"
-          >
-            <span>
-              {isMatchOverNext
-                ? '최종 결과 확인'
-                : `다음 라운드 (${round + 1}R)`}
-            </span>
-            <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-          </button>
+              <span>다음으로</span>
+              <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+            </button>
+          </div>
         </div>
       )}
 
-      {/* FINAL TIE DECISION (Sudden Death +1 Round) */}
+      {/* 최종 동점 결정 (서든데스 라운드) */}
       {phase === 'tie-decision' && (
-        <div className="flex flex-1 flex-col items-center justify-center border border-[#283044] bg-[#141824] p-8 text-center">
-          <div className="flex h-14 w-14 items-center justify-center border border-[#D4A84B] bg-[#0B0D14]">
-            <Zap className="h-7 w-7 text-[#D4A84B]" aria-hidden="true" />
-          </div>
-          <p className="mt-4 font-display text-xs tracking-[0.24em] text-[#D4A84B]">
-            FINAL CHIPS TIED
-          </p>
-          <h3 className="mt-2 text-3xl font-bold text-[#F3F4F6]">
-            최종 칩 <CountUpNumber value={chips.player1} /> :{' '}
-            <CountUpNumber value={chips.player2} /> 동점!
-          </h3>
-          <p className="mt-2 max-w-md text-sm text-[#B4BCCF]">
-            정규 라운드 종료 시 보유 칩이 같습니다. 서든데스 1라운드를 추가로
-            진행해 최종 승자를 가릴 수 있습니다.
-          </p>
+        <div className="hdp-goldline flex flex-1 flex-col">
+          <div
+            className="flex flex-1 flex-col items-center justify-center bg-[#10131D] p-8 text-center"
+            style={{ boxShadow: 'inset 0 1px 0 rgba(255, 240, 200, 0.18)' }}
+          >
+            <div className="flex h-14 w-14 items-center justify-center border border-[#D4A84B] bg-[#0B0D14]">
+              <Zap className="h-7 w-7 text-[#EAC46D]" aria-hidden="true" />
+            </div>
+            <p className="mt-4 font-sans text-xs font-semibold tracking-wider text-[#EAC46D]">
+              최종 보유 칩 동점
+            </p>
+            <h3 className="font-kr-display mt-2 text-3xl font-bold text-[#F6EEDC]">
+              최종 칩{' '}
+              <CountUpNumber
+                value={chips.player1}
+                className="font-display text-[#EAC46D]"
+              />{' '}
+              :{' '}
+              <CountUpNumber
+                value={chips.player2}
+                className="font-display text-[#93B5D6]"
+              />{' '}
+              동점
+            </h3>
+            <p className="mt-2 max-w-md font-sans text-sm text-[#CBD2E1]">
+              정규 라운드 종료 시 보유 칩이 같습니다. 서든데스 1라운드를 추가로
+              진행해 최종 승자를 가릴 수 있습니다.
+            </p>
 
-          <div className="mt-6 flex w-full max-w-md flex-col gap-3 sm:flex-row">
-            <button
-              type="button"
-              onClick={handleAddSuddenDeathRound}
-              className="inline-flex min-h-[56px] flex-1 items-center justify-center gap-2 bg-[#D4A84B] px-5 py-3 text-sm font-bold text-[#0B0D14] transition-colors hover:bg-[#EAC46D] whitespace-nowrap"
-            >
-              <Zap className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>서든데스 1라운드 추가</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleFullRematch}
-              className="inline-flex min-h-[56px] flex-1 items-center justify-center gap-2 border border-[#283044] bg-[#0B0D14] px-5 py-3 text-sm font-bold text-[#F3F4F6] transition-colors hover:border-[#D4A84B] whitespace-nowrap"
-            >
-              <RotateCcw className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>처음부터 재대결</span>
-            </button>
+            <div className="mt-6 flex w-full max-w-md flex-col gap-3 sm:flex-row">
+              <button
+                type="button"
+                onClick={handleAddSuddenDeathRound}
+                className="inline-flex min-h-[54px] flex-1 items-center justify-center gap-2 bg-gradient-to-b from-[#EAC46D] to-[#C89B3C] px-5 py-3 font-sans text-sm font-bold text-[#0B0D14] transition-all hover:brightness-105 whitespace-nowrap"
+                style={{
+                  boxShadow: 'inset 0 1px 0 rgba(255, 248, 225, 0.5)',
+                }}
+              >
+                <Zap className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>서든데스 라운드</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleFullRematch}
+                className="inline-flex min-h-[54px] flex-1 items-center justify-center gap-2 border border-[#2C344A] bg-[#0B0D14] px-5 py-3 font-sans text-sm font-bold text-[#F6EEDC] transition-colors hover:border-[#D4A84B] whitespace-nowrap"
+                style={{
+                  boxShadow: 'inset 0 1px 0 rgba(255, 240, 200, 0.14)',
+                }}
+              >
+                <RotateCcw className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>처음부터 재대결</span>
+              </button>
+            </div>
           </div>
         </div>
       )}
 
-      {/* Compact Recent Round History Strip */}
+      {/* 최근 라운드 기록 */}
       {roundLogs.length > 0 && (
-        <div className="border border-[#283044] bg-[#141824] px-4 py-3 text-xs">
-          <div className="font-semibold text-[#8B93A7]">라운드 기록</div>
-          <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1.5 font-mono tabular-nums text-[#CBD2E1]">
+        <div
+          className="border border-[#283044] bg-[#0E111A] px-4 py-3 font-sans text-xs"
+          style={{ boxShadow: 'inset 0 1px 0 rgba(255, 240, 200, 0.12)' }}
+        >
+          <div className="font-semibold text-[#9CA3AF]">라운드 기록</div>
+          <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1.5 tabular-nums text-[#CBD2E1]">
             {roundLogs.map((log) => (
               <span key={log.round}>
-                <strong className="text-[#D4A84B]">{log.round}R</strong> (목표{' '}
-                {log.target} · 팟 {log.pot}) — {log.summary}
+                <strong className="font-display text-[#EAC46D]">
+                  {log.round}라운드
+                </strong>{' '}
+                (한계 {log.target} · 팟 {log.pot}) — {log.summary}
               </span>
             ))}
           </div>

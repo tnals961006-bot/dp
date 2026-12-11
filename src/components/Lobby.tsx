@@ -103,7 +103,7 @@ export function Lobby({
             <BrandCrest className="h-8 w-8 shrink-0" />
             <div className="min-w-0">
               <p className="hdp-gold-text truncate font-display text-base font-semibold leading-none sm:text-lg">Home Devil&apos;s Plan</p>
-              <p className="mt-1 truncate text-[11px] text-[#9F9378]">둘만의 두뇌 서바이벌 · 이기면 피스 1개</p>
+              <p className="mt-1 truncate text-[11px] text-[#9F9378]">세트 승리 +1피스 · 결승전 우승 +3피스</p>
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
@@ -247,7 +247,7 @@ export function Lobby({
         <a href="https://game-icons.net" target="_blank" rel="noreferrer" className="underline decoration-dotted hover:text-[#B5AC98]">
           game-icons.net
         </a>{' '}
-        (Delapouite, Lorc, CC BY 3.0) · v12.10
+        (Delapouite, Lorc, CC BY 3.0) · v12.11
       </footer>
     </div>
   );

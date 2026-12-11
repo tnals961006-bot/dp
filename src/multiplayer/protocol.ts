@@ -165,8 +165,10 @@ export function roomLobby(
     pieces: host.publicSnapshot.pieces,
     selectedGame: gameId,
   });
+  if (host.nextHider) lobby.nextHider = host.nextHider;
   lobby.lastInputId = host.lastInputId ?? lobby.lastInputId;
   lobby.publicSnapshot.sessionId = (host.publicSnapshot.sessionId ?? 0) + 1;
+  lobby.privateSnapshots.p1.sessionId = lobby.privateSnapshots.p2.sessionId = lobby.publicSnapshot.sessionId;
   lobby.publicSnapshot.statusBanner = '게임을 고르고 두 사람 모두 준비를 누르면 시작합니다.';
   lobby.publicSnapshot.updatedAt = now;
   lobby.privateSnapshots.p1.updatedAt = now;
@@ -193,12 +195,13 @@ function readSeriesAction(input: PlayerInputMessage) {
 
 /** 입력과 같은 원자적 갱신에 TV 원본, 공용 화면과 각자 폰의 선택을 담는다. */
 function seriesSnapshot(host: HostAuthoritativeState, s: SeriesHostState, now: number): HostAuthoritativeState {
+  const revision = (host.publicSnapshot.revision ?? 0) + 1;
   const privateOf = (role: PlayerRole): PrivatePlayerState => {
     const view = projectSeriesPrivate(s, role);
     const base = host.privateSnapshots[role];
     const canAct = s.phase === 'in-game' ? base.canAct : view.canAct;
     return {
-      ...base, canAct,
+      ...base, canAct, revision,
       allowedActions: s.phase === 'in-game' ? base.allowedActions : canAct ? ['GAME_ACTION'] : [],
       prompt: host.phase === 'engine' ? base.prompt : '결승전 · 휴대폰에서 진행해 주세요.',
       sessionId: host.publicSnapshot.sessionId ?? 0,
@@ -210,7 +213,7 @@ function seriesSnapshot(host: HostAuthoritativeState, s: SeriesHostState, now: n
     ...host, seriesJson: JSON.stringify(s),
     publicSnapshot: {
       ...host.publicSnapshot,
-      seriesViewJson: JSON.stringify(projectSeriesPublic(s)),
+      revision, seriesViewJson: JSON.stringify(projectSeriesPublic(s)),
       updatedAt: now,
     },
     privateSnapshots: { p1: privateOf('p1'), p2: privateOf('p2') },
@@ -237,9 +240,32 @@ function applySeriesInput(host: HostAuthoritativeState, role: PlayerRole, a: Ser
     return game ? seriesSnapshot(game, { ...series, phase: 'in-game' }, now) : host;
   }
   if (a.command === 'SUBMIT_BAN' || a.command === 'SUBMIT_PICK') {
-    return seriesSnapshot(host, submitChoice(series, role, a.gameId, now), now);
+    const next = submitChoice(series, role, a.gameId, now);
+    if (a.command === 'SUBMIT_BAN' && typeof a.profile === 'string' && /^[a-f0-9-]{36}$/.test(a.profile)) {
+      next.profiles = { ...series.profiles, [role]: a.profile };
+    }
+    return seriesSnapshot(host, next, now);
   }
   return host;
+}
+
+// 시간은 TV가 관리한다. 복귀해도 이미 시작한 공개 시간을 다시 부여하지 않는다.
+export function roomDeadline(host: HostAuthoritativeState | null): number | null {
+  if (!host) return null;
+  const series = safeParse<SeriesHostState>(host.seriesJson);
+  if (series?.deadline != null) return series.deadline;
+  if (host.phase !== 'engine') return null;
+  const s = safeParse<{ revealUntil?: number; fold?: { decideBy?: number } }>(host.secretData?.engineJson);
+  return s?.fold?.decideBy ?? s?.revealUntil ?? null;
+}
+
+export function advanceRoomClock(host: HostAuthoritativeState, now: number): HostAuthoritativeState {
+  const deadline = roomDeadline(host);
+  if (deadline == null || now < deadline) return host;
+  if (safeParse<SeriesHostState>(host.seriesJson)?.deadline != null) return advanceSeriesClock(host, now);
+  const round = safeParse<{round:number}>(host.secretData.engineJson)?.round;
+  const action = host.selectedGame === 'hit-stay' ? { type: 'EXPIRE_HAND', round } : { type: 'END_REVEAL' };
+  return applyEngineAction(host, 'display', JSON.stringify(action), now);
 }
 
 export function advanceSeriesClock(host: HostAuthoritativeState, now: number): HostAuthoritativeState {
@@ -293,6 +319,12 @@ export function validatePlayerInput(
       return { status: 'duplicate' };
     }
     return { status: 'invalid', reason: '경기가 바뀌었습니다. 현재 화면을 확인해 주세요.' };
+  }
+
+  // 여기서 round는 입력 단계다. 각 종목 고유의 라운드와 턴은 gameViewJson에서 읽는다.
+  if (input.type === 'GAME_ACTION' && !seriesAction && getEngine(hostState.selectedGame) &&
+      (input.sessionId !== hostState.publicSnapshot.sessionId || input.round !== hostState.round)) {
+    return { status: 'duplicate' };
   }
 
   if (seriesAction || hostState.seriesJson) {
@@ -667,16 +699,27 @@ export function projectEngineState(
   const view = engine.publicView(engineState);
   const peak = host.selectedGame === 'hit-stay'
     ? hitPeak(view as HSPublicView, safeParse<Peak>(host.secretData?.peakJson)) : null;
-  const moment = outcome && host.selectedGame
-    ? peak?.moment ?? finalMoment(host.selectedGame, view, outcome.winner) : null;
+  const moment: DecisiveMoment | null = outcome && host.selectedGame
+    ? peak?.moment ?? finalMoment(host.selectedGame, view, outcome.winner) ?? {
+      gameId: host.selectedGame, actor: outcome.winner, badge: '최종 결과',
+      headline: outcome.summary, metrics: [{ label: '세트 승리', value: '+1피스' }],
+      commentary: '공개된 경기 결과입니다.',
+    } : null;
   const pieces = { ...host.publicSnapshot.pieces };
   if (outcome && !wasFinished) pieces[outcome.winner] += 1;
   const stage = finished ? 'result' : 'game';
   const turn = finished ? null : engine.turn(engineState);
   const banner = engine.banner(engineState, names);
+  const revision = (host.publicSnapshot.revision ?? 0) + 1;
+  // 동시 제출에서 먼저 들어온 한 건은 상대의 같은 단계 입력을 무효화하지 않는다.
+  const pending = host.turn === 'both' && (turn === 'p1' || turn === 'p2');
+  const simultaneous = wasFinished
+    ? host.publicSnapshot.simultaneous ?? (turn === 'both')
+    : turn === 'both' || pending;
+  const round = wasFinished || pending || host.phase !== 'engine' ? host.round : host.round + 1;
 
   const privateOf = (role: PlayerRole): PrivatePlayerState => ({
-    sessionId: host.publicSnapshot.sessionId ?? 0,
+    sessionId: host.publicSnapshot.sessionId ?? 0, revision,
     canAct: turn === 'both' || turn === role,
     prompt: banner,
     allowedActions: finished ? [] : ['GAME_ACTION'],
@@ -690,13 +733,13 @@ export function projectEngineState(
 
   return {
     ...host,
-    stage,
+    stage, round,
     phase: 'engine',
     turn,
     secretData: { ...host.secretData, ...(peak ? { peakJson: JSON.stringify(peak) } : {}), [ENGINE_STATE_KEY]: JSON.stringify(engineState) },
     publicSnapshot: {
       ...host.publicSnapshot,
-      stage,
+      stage, round, revision, simultaneous,
       phase: 'engine',
       turn,
       scores: engine.scores(engineState),
@@ -717,6 +760,7 @@ export function startEngineGame(host: HostAuthoritativeState, now: number = Date
   const engine = getEngine(host.selectedGame);
   if (!engine) return null;
   const state = engine.init(host.publicSnapshot.names);
+  if (host.nextHider && host.selectedGame === 'gradation') state.nextHider = host.nextHider;
   if (host.seriesJson && host.selectedGame === 'card-janggi') state.targetWins = 1;
   return projectEngineState(
     {
@@ -743,7 +787,7 @@ export function restoreEngineViews(host: HostAuthoritativeState): HostAuthoritat
   const state = host.phase === 'engine' ? safeParse(host.secretData?.[ENGINE_STATE_KEY]) : null;
   const restored = state === null ? host : projectEngineState(host, state, now, null, true);
   const series = safeParse<SeriesHostState>(host.seriesJson);
-  return series ? advanceSeriesClock(seriesSnapshot(restored, series, now), now) : restored;
+  return advanceRoomClock(series ? seriesSnapshot(restored, series, now) : restored, now);
 }
 
 /** 폰(p1/p2) 또는 공용 화면의 게임 행동을 엔진에 적용 */
@@ -771,18 +815,27 @@ export function applyEngineAction(
   if (!action || typeof action !== 'object') return fail('행동 형식이 올바르지 않습니다.');
   const series = safeParse<SeriesHostState>(host.seriesJson);
   if (series && (series.phase !== 'in-game' ||
-      (actor === 'display' && (action as { type?: string }).type !== 'ADVANCE_REVEAL'))) return host;
+      (actor === 'display' && !['ADVANCE_REVEAL', 'EXPIRE_HAND', 'END_REVEAL'].includes((action as { type: string }).type)))) return host;
   // 클라이언트가 형식이 맞지 않는 행동을 보내도 호스트의 입력 처리를 중단하지 않는다.
   let res: ReturnType<typeof engine.apply>;
   try {
-    res = engine.apply(current, actor, action);
+    res = engine.apply(current, actor, action, Math.random, now);
   } catch {
     return fail('유효하지 않은 게임 입력입니다.');
   }
   if ('error' in res) return fail(res.error);
   const projected = projectEngineState(host, res.state, now, res.log ?? null);
+  if (host.selectedGame === 'gradation' && res.state.phase === 'tie-decision' && res.state.sd.duel) {
+    projected.nextHider = res.state.sd.duel.hider === 'p1' ? 'p2' : 'p1';
+  }
   if (!series) return projected;
   const result = engine.outcome(res.state) ?? (isDraw(projected.publicSnapshot) ? 'draw' : null);
-  return seriesSnapshot(projected, result ? finishSet(series, result, now,
-    safeParse<DecisiveMoment>(projected.publicSnapshot.momentJson)) : series, now);
+  const next = result ? finishSet(series, result, now,
+    safeParse<DecisiveMoment>(projected.publicSnapshot.momentJson)) : series;
+  // 세트 승리 1피스는 projectEngineState에서 이미 지급했다. 우승으로 전환될 때만 추가 정산한다.
+  if (next.seriesWinner && !series.seriesWinner && next.bonus) {
+    projected.publicSnapshot.pieces[next.seriesWinner] += next.bonus;
+    projected.publicSnapshot.statusBanner = `${projected.publicSnapshot.names[next.seriesWinner]} 우승 · 세트 +1피스 · 우승 +${next.bonus}피스`;
+  }
+  return seriesSnapshot(projected, next, now);
 }

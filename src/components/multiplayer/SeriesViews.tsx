@@ -7,10 +7,11 @@ import type { GameId, SoundEffects } from '../../games/types';
 import { P_STYLE } from '../../multiplayer/views';
 import type { PlayerRole, PublicRoomState } from '../../multiplayer/types';
 import {
-  SERIES_GAMES, showingLastMove, type SeriesAction, type SeriesPrivateView,
+  SERIES_GAMES, showingLastMove, type SeriesHostState, type SeriesAction, type SeriesPrivateView,
   type SeriesPublicView, type SeriesSlot,
 } from '../../multiplayer/seriesEngine';
-import { recordFinal } from '../../multiplayer/seriesSeason';
+import { recordFinal, celebrateOnce, finalEarnings, seasonProfile } from '../../multiplayer/seriesSeason';
+import { RoundGuide } from './RoundGuide';
 import { fireConfetti } from '../../utils/confetti';
 import { GameEmblem } from '../common/GameEmblem';
 import { HoldToConfirmButton } from '../common/HoldToConfirmButton';
@@ -89,7 +90,9 @@ function dealer(s: SeriesPublicView, names: Names) {
     ? '같은 종목을 제외했습니다. 다섯 종목이 남았습니다.' : '두 종목을 제외했습니다. 네 종목이 남았습니다.';
   if (s.phase === 'draft-pick') return '각자 가장 자신 있는 종목을 선택하세요. 같은 종목을 고르면 1세트에서 맞붙습니다.';
   if (s.phase === 'lineup-reveal') return '1세트 종목이 결정되었습니다. 휴대폰에서 경기를 시작하십시오.';
-  if (s.seriesWinner) return `${names[s.seriesWinner]}님이 먼저 두 세트를 가져가며 우승했습니다.`;
+  if (s.seriesWinner) return s.bonus
+    ? `${names[s.seriesWinner]}님 우승 · 세트 2 + 우승 보너스 ${s.bonus} = 총 ${finalEarnings(s,s.seriesWinner)}피스`
+    : `${names[s.seriesWinner]}님이 먼저 두 세트를 가져가며 우승했습니다.`;
   if (isReplay(s)) return '무승부입니다. 승수는 그대로 유지하고 같은 종목으로 다시 겨룹니다.';
   if (s.wins.p1 === s.wins.p2) return '현재 스코어 1 대 1, 매치 포인트입니다. 추첨으로 정한 마지막 종목에서 승부가 갈립니다.';
   return `${names[s.wins.p1 ? 'p1' : 'p2']}님의 매치 포인트입니다. 한 세트를 더 따내면 우승합니다.`;
@@ -158,7 +161,8 @@ function Lineup({ s, names }: { s: SeriesPublicView; names: Names }) {
   );
 }
 
-export function SeriesDisplay({ s, names, paused, sound }: {
+export function SeriesDisplay({ s, names, paused, sound, profiles }: {
+  profiles?: SeriesHostState['profiles'];
   s: SeriesPublicView; names: Names; paused: boolean; sound: SoundEffects;
 }) {
   const [season, setSeason] = useState<Record<PlayerRole, number> | null>(null);
@@ -181,12 +185,14 @@ export function SeriesDisplay({ s, names, paused, sound }: {
     if (played.current === key) return;
     played.current = key;
     if (champion) {
-      try { setSeason(recordFinal(window.localStorage, s, names)); } catch { setSeason(null); }
-      fireConfetti(champion, false);
-      sound.gameVictory();
+      try { setSeason(recordFinal(window.localStorage, s, names, profiles)); } catch { setSeason(null); }
+      celebrateOnce(s.id, () => {
+        fireConfetti(champion, false);
+        sound.gameVictory();
+      });
     } else if (s.phase === 'set-result' && !isReplay(s)) sound.roundWin();
     else if (!s.counting && (s.phase === 'ban-reveal' || s.phase === 'lineup-reveal')) sound.dramaticReveal();
-  }, [s, names, sound, champion]);
+  }, [s, names, sound, champion, profiles]);
 
   return (
     <section className="final-stage" data-testid="series-display" data-phase={s.phase}>
@@ -220,7 +226,7 @@ export function SeriesDisplay({ s, names, paused, sound }: {
       ) : <Lineup s={s} names={names} />}
       <footer>
         <p>{paused ? '연결을 기다리고 있습니다. 원래 브라우저에서 이어서 진행하세요.' : dealer(s, names)}</p>
-        {champion && <small>{season ? `이 TV의 시즌 전적　● ${season.p1}승　·　◆ ${season.p2}승` : '이 기기에서 전적을 저장할 수 없습니다.'}</small>}
+        {champion && <small>{season ? `이 TV 브라우저의 시즌 전적　● ${season.p1}승　·　◆ ${season.p2}승` : '이 기기에서 전적을 저장할 수 없습니다.'}</small>}
       </footer>
       {s.counting && s.deadline && <Countdown deadline={s.deadline} sound={sound} />}
     </section>
@@ -288,7 +294,7 @@ export function SeriesPhone({ s, mine, role, names, paused, send }: {
             </div>
             <HoldToConfirmButton key={choice} variant={ban ? 'red' : role === 'p1' ? 'gold' : 'steel'}
               disabled={!choice || paused || !mine.canAct} holdDurationMs={600}
-              onConfirm={() => choice && !paused && send({ type: 'SERIES', command: ban ? 'SUBMIT_BAN' : 'SUBMIT_PICK', gameId: choice })}>
+              onConfirm={() => choice && !paused && send({ type: 'SERIES', command: ban ? 'SUBMIT_BAN' : 'SUBMIT_PICK', gameId: choice, profile: ban ? seasonProfile() : undefined })}>
               {choice ? title(choice) + ' · ' : ''}{label} 확정
             </HoldToConfirmButton>
             {ban && !s.banSubmitted.p1 && !s.banSubmitted.p2 &&
@@ -299,6 +305,8 @@ export function SeriesPhone({ s, mine, role, names, paused, send }: {
       ) : (
         <>
           {moment && <DecisiveMomentCard moment={moment} names={names} />}
+          {!champion && <RoundGuide id={s.lineup[s.currentSetIndex].gameId} />}
+          {champion && <p className="text-sm text-[#EAC46D]">이번 결승전 획득　● +{finalEarnings(s, 'p1')}피스　◆ +{finalEarnings(s, 'p2')}피스</p>}
           <button type="button" className="final-start font-kr-display" disabled={paused || s.deadline !== null || !mine.canAct}
             onClick={() => send({ type: 'SERIES', command: champion ? 'RESET' : 'START_SET' })}>
             {champion ? '새 결승전 시작' : isReplay(s) ? '동일 세트 재경기' : `${next}세트 시작`}

@@ -172,7 +172,7 @@ export function serverTimestamp() {
 
 // 테스트에서는 한 브라우저 안에 공용 화면·폰 탭이 함께 있으므로, 방 접속 세션은 탭별(sessionStorage)로 분리
 (() => {
-  const SESSION_KEYS = new Set(['hdp_multiplayer_session_v2']);
+  const SESSION_KEYS = new Set(['hdp_multiplayer_session_v2', 'hdp_player_profile_v1']);
   const proto = Storage.prototype;
   const origGet = proto.getItem;
   const origSet = proto.setItem;

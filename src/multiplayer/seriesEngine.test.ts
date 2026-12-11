@@ -7,7 +7,7 @@ import {
   type SeriesHostState, type SeriesPublicView,
 } from './seriesEngine';
 import {
-  advanceSeriesClock, applyValidatedInput, createInitialHostState, restoreEngineViews,
+  advanceRoomClock, advanceSeriesClock, applyValidatedInput, createInitialHostState, restoreEngineViews,
   startEngineGame, validatePlayerInput,
 } from './protocol';
 import { recordFinal } from './seriesSeason';
@@ -148,6 +148,7 @@ test('equation draw replays same slot, then hit-stay clinches 2-0 without double
     const first = i % 2 === 0 ? 'p1' : 'p2';
     h = play(h, first, { type: 'ROLL' });
     h = play(h, first, { type: 'FOLD' });
+    h = play(h, first === 'p1' ? 'p2' : 'p1', { type: 'KEEP_HAND', round: i + 1 });
     h = play(h, 'p2', { type: 'FINISH_ROUND' }, now);
   }
   assert.equal(view(h).seriesWinner, 'p2');
@@ -155,7 +156,8 @@ test('equation draw replays same slot, then hit-stay clinches 2-0 without double
   assert.equal(view(h).lineup[1].moment?.hidePrivateDetails, true);
   assert.equal(view(h).phase, 'series-finished');
   const done = advanceSeriesClock(restoreEngineViews(h), now + 3000);
-  assert.deepEqual(done.publicSnapshot.pieces, { p1: 0, p2: 2 });
+  assert.deepEqual(done.publicSnapshot.pieces, { p1: 0, p2: 5 });
+  assert.deepEqual(restoreEngineViews(done).publicSnapshot.pieces, { p1: 0, p2: 5 });
   assert.equal(finishSet(raw(done), 'draw', now).phase, 'series-finished');
   rejected(done, act('START_SET'));
   assert.equal(play(done, 'p1', act('LOBBY')).seriesJson, undefined);
@@ -187,4 +189,75 @@ test('decider after 1-1, draw at match point, and one season entry regardless of
   recordFinal(store, v, names);
   assert.deepEqual(recordFinal(store, v, names), { p1: 1, p2: 0 });
   assert.deepEqual(recordFinal(store, { ...v, id: 'another' }, { p1: names.p2, p2: names.p1 }), { p1: 1, p2: 1 });
+});
+
+test('2–1 finish pays 5 and 1, without carrying the previous set into the next or repeating a bonus', () => {
+  let h = ready('formula-light','hit-stay');
+  // Exercise the deciding set with a fixed draw from the remaining four games.
+  const series = raw(h);
+  series.lineup[2].gameId = 'gradation';
+  h = { ...h, seriesJson: JSON.stringify(series) };
+  h = play(h,'p1',act('START_SET'));
+  const a = '123+4=127', b = '222+2=224';
+  h = play(h,'p1',{type:'SECRET',equation:a});
+  h = play(h,'p2',{type:'SECRET',equation:b});
+  h = play(h,'p1',{type:'GUESS',guess:b});
+  h = play(h,'p2',{type:'GUESS',guess:b});
+  h = advanceSeriesClock(h,4000);
+  assert.deepEqual(view(h).wins,{p1:1,p2:0});
+  h = play(h,'p2',act('START_SET'));
+  for(let round = 1; round <= 5; round++) {
+    const first = round % 2 ? 'p1' : 'p2';
+    h = play(h,first,{type:'ROLL'});
+    h = play(h,first,{type:'FOLD'});
+    h = play(h,first==='p1'?'p2':'p1',{type:'KEEP_HAND',round});
+    h = play(h,'p2',{type:'FINISH_ROUND'});
+  }
+  h = advanceSeriesClock(h,4000);
+  assert.deepEqual(h.publicSnapshot.pieces,{p1:1,p2:1});
+  const stale = input(h,act('START_SET'));
+  h = play(h,'p1',act('START_SET'));
+  assert.equal(validatePlayerInput('p2',stale,h).status,'duplicate');
+  assert.equal(h.selectedGame,'gradation');
+  h = play(h,'p1',{ type:'SETUP', arrangement:[1,2,3,4,5,6,7] });
+  h = play(h,'p2',{ type:'SETUP', arrangement:[0,1,2,3,4,5,6] });
+  for (let slot = 0; slot < 7; slot++) {
+    const first = slot % 2 ? 'p2' : 'p1';
+    h = play(h,first,{type:'PICK',slot});
+    h = play(h,first==='p1'?'p2':'p1',{type:'PICK',slot});
+    h = play(advanceRoomClock(h,2200),'p2',{type:'NEXT'},2300);
+  }
+  assert.deepEqual(view(h).wins,{p1:2,p2:1});
+  assert.equal(view(h).bonus,3);
+  assert.deepEqual(h.publicSnapshot.pieces,{p1:5,p2:1});
+  const restored = restoreEngineViews(restoreEngineViews(h));
+  assert.deepEqual(restored.publicSnapshot.pieces,{p1:5,p2:1});
+  assert.deepEqual(play(restored,'p1',act('RESET')).publicSnapshot.pieces,{p1:5,p2:1});
+});
+
+test('season recording keeps profiles off both phones and handles same-name opponents swapping seats',()=>{
+  const ids = {p1:'aaaaaaaa-1111-4111-8111-111111111111',p2:'bbbbbbbb-2222-4222-8222-222222222222'};
+  let h = play(fresh(),'p1',act('OPEN'));
+  for (const who of ['p1','p2'] as const)
+    h = play(h,who,{...act('SUBMIT_BAN','gradation'),profile:ids[who]});
+  assert.deepEqual(raw(h).profiles,ids);
+  assert.doesNotMatch(JSON.stringify([h.publicSnapshot,h.privateSnapshots]),/aaaaaaaa|bbbbbbbb/);
+  const data = new Map<string,string>();
+  const store: Storage = {
+    get length() { return data.size; }, getItem: k => data.get(k) ?? null,
+    key: i => [...data.keys()][i] ?? null, setItem: (k,v) => {data.set(k,v);},
+    removeItem: k => {data.delete(k);}, clear: () => data.clear(),
+  };
+  const same = {p1:'선수',p2:'선수'};
+  let s = raw(ready('hit-stay','gradation'));
+  for (const now of [1,2]) s = finishSet({...s,phase:'in-game'},{winner:'p1',summary:'win'},now);
+  const v = projectSeriesPublic(s);
+  assert.deepEqual(recordFinal(store,v,same,ids),{p1:1,p2:0});
+  assert.deepEqual(recordFinal(store,v,same,{p1:ids.p2,p2:ids.p1}),{p1:0,p2:1});
+  assert.equal(store.length,1);
+  const entry = JSON.parse([...data.values()][0]);
+  assert.equal(entry.finishedAt,2);
+  assert.equal(entry.sets.length,2);
+  assert.deepEqual(entry.earned,{p1:5,p2:0});
+  assert.doesNotMatch([...data.values()][0],/moment|summary|bans|picks|secretData/);
 });

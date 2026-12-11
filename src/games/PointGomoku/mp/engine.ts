@@ -41,8 +41,11 @@ export const pointGomokuEngine: MultiplayerGameEngine<LiveState, PGMpAction> = {
       if (step === 'countdown') {
         return { state: { ...s, presentation: { step: 'bids', previousBoard } } };
       }
-      if (step === 'bids' && s.phase === 'finished') {
+      if (step === 'bids') {
         return { state: { ...s, presentation: { step: 'stones', previousBoard } } };
+      }
+      if (step === 'stones' && s.phase === 'finished' && s.winningLine.length) {
+        return { state: { ...s, presentation: { step: 'line', previousBoard } } };
       }
       const { presentation, ...settled } = s;
       return { state: settled };
@@ -85,10 +88,10 @@ export const pointGomokuEngine: MultiplayerGameEngine<LiveState, PGMpAction> = {
       ...view,
       phase: 'reveal',
       revealStep: step,
-      board: step === 'stones' ? view.board : previousBoard,
+      board: step === 'stones' || step === 'line' ? view.board : previousBoard,
       currentReveal: step === 'countdown' ? null : view.currentReveal,
-      lastPlacedCells: step === 'stones' ? view.lastPlacedCells : [],
-      winningLine: step === 'stones' ? view.winningLine : [],
+      lastPlacedCells: step === 'stones' || step === 'line' ? view.lastPlacedCells : [],
+      winningLine: step === 'line' ? view.winningLine : [],
       winner: null,
       winReason: null,
     };
@@ -110,6 +113,7 @@ export const pointGomokuEngine: MultiplayerGameEngine<LiveState, PGMpAction> = {
     if (s.presentation?.step === 'countdown') return '입찰 완료 · 잠시 후 동시에 공개합니다';
     if (s.presentation?.step === 'bids') return '두 사람의 입찰 금액을 공개합니다';
     if (s.presentation?.step === 'stones') return '착수 결과를 확인하세요';
+    if (s.presentation?.step === 'line') return '다섯 돌이 이어졌습니다';
     switch (s.phase) {
       case 'coin-toss':
         return `코인 토스! 선공은 ${names[s.firstPlayer]}`;

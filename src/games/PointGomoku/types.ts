@@ -91,7 +91,7 @@ export interface PGReducerResult {
   error?: string;
 }
 
-export type PGRevealStep = 'countdown' | 'bids' | 'stones';
+export type PGRevealStep = 'countdown' | 'bids' | 'stones' | 'line';
 
 export interface PGPublicState {
   revealStep?: PGRevealStep;

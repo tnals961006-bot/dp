@@ -99,3 +99,12 @@
 }
 /* 공용 무대의 진행은 두 폰이 담당한다. 게임별 공개 타이머는 그대로 실행한다. */
 .series-board [data-tv-advance] { display: none; }
+
+/* 판과 조작 위치를 유지하고 종목별로 무대 가장자리의 빛과 질감만 바꾼다. */
+.duel-stage { background-image: var(--texture, none), radial-gradient(ellipse at 50% 0%, var(--glow, transparent), transparent 78%) !important; }
+.stage-gradation { --glow: #b3bdce22; --texture: linear-gradient(90deg,#0a0b1099,transparent 50%,#0a0b1099); }
+.stage-hit-stay { --glow: #19695850; --texture: repeating-linear-gradient(45deg,#cfefdc06 0 1px,transparent 1px 4px); }
+.stage-point-omok { --glow: #95602d44; --texture: repeating-linear-gradient(0deg,#e4b06a09 0 1px,transparent 1px 1.7em),repeating-linear-gradient(90deg,#e4b06a09 0 1px,transparent 1px 1.7em); }
+.stage-formula-light { --glow: #366a9555; --texture: radial-gradient(#a8d6ff1a 1px,transparent 1.5px); background-size: 14px 14px,auto !important; }
+.stage-card-janggi { --glow: #9b383440; --texture: repeating-linear-gradient(135deg,#f3bd8508 0 2px,transparent 2px 20px); }
+.stage-wall-baduk { --glow: #56677c55; --texture: repeating-linear-gradient(90deg,#c6dbed08 0 2px,transparent 2px 4em); }

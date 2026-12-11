@@ -30,7 +30,7 @@ export function PointGomokuMpDisplay({
     // 셋째 카드까지 뒤집힌 뒤 착수하고, 마지막 수는 승리 모달 전에 한 번 더 보여 준다.
     const timer = window.setTimeout(() => {
       dispatch.current({ type: 'ADVANCE_REVEAL', turn: turnNumber, step: revealStep });
-    }, revealStep === 'bids' ? 850 : 1200);
+    }, revealStep === 'bids' ? 950 : revealStep === 'stones' ? 850 : 1200);
     return () => window.clearTimeout(timer);
   }, [turnNumber, revealStep]);
 

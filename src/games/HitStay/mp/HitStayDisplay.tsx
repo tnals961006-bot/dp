@@ -442,16 +442,21 @@ export function HitStayDisplay({
                 style={{ color: P_STYLE[v.fold.winner].text }}
               >
                 {names[v.fold.by]} 폴드 · {P_STYLE[v.fold.winner].symbol}{' '}
-                {names[v.fold.winner]} +{v.fold.pot}칩
+                {names[v.fold.winner]} · 팟 {v.fold.pot}칩
               </p>
-              <ActionButton
+              <p className="text-[#E9DFCD]">
+                {v.fold.net != null && `순이익 +${v.fold.net}칩　·　`}
+                {v.fold.decideBy ? '승자가 패 공개 여부를 정하고 있습니다' : v.fold.revealed
+                  ? `승자의 패 공개 · 합계 ${v.hands[v.fold.winner].reduce((n,c) => n + (c.value ?? 0), 0)}` : '승자의 패 비공개'}
+              </p>
+              {!v.fold.decideBy && <ActionButton
                 onClick={() => {
                   sound.click();
                   onAction({ type: 'FINISH_ROUND' });
                 }}
               >
                 다음으로
-              </ActionButton>
+              </ActionButton>}
             </div>
           )}
 

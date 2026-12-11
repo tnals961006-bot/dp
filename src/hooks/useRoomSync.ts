@@ -18,10 +18,8 @@ import {
 import { writeSavedSession } from '../multiplayer/roomSession';
 import { isConnectionError, onRoomResume } from '../multiplayer/roomResume';
 import type { GameId } from '../games/types';
-import { safeParse } from '../multiplayer/engine';
-import type { SeriesHostState } from '../multiplayer/seriesEngine';
 import {
-  advanceSeriesClock,
+  advanceRoomClock, roomDeadline,
   applyValidatedInput,
   createInitialHostState,
   createUniqueInputId,
@@ -287,10 +285,7 @@ export function useRoomSync(initialSession: SavedRoomSession | null): UseRoomSyn
             };
             hostStateRef.current = nextHost;
             setHostState(nextHost);
-            void Promise.all([
-              set(ref(db, paths.hostState), nextHost),
-              set(ref(db, paths.privateErrorOf(playerRole)), errorNotice),
-            ]).catch(onRoomError);
+            void writeDisplaySnapshots(db, code, nextHost).catch(onRoomError);
             return;
           }
 
@@ -317,8 +312,21 @@ export function useRoomSync(initialSession: SavedRoomSession | null): UseRoomSyn
       clearSubscriptions();
       const paths = roomPaths(code);
 
+      // 구독 두 개가 서로 다른 순서로 도착해도 같은 판정의 화면을 함께 그린다.
+      // 다른 폰이 먼저 확정했을 때 이 폰에서 작성 중인 수식과 배치도 유지한다.
+      let pub: PublicRoomState | null = null;
+      let mine: PrivatePlayerState | null = null;
+      const publishPair = () => {
+        if (!pub || !mine) return;
+        if (pub.phase === 'engine' || pub.seriesViewJson) {
+          if (pub.sessionId !== mine.sessionId || pub.revision !== mine.revision) return;
+        }
+        setPublicState(pub);
+        setPrivateState(mine);
+      };
       const unsubPublic = onValue(ref(db, paths.publicState), (snap) => {
-        setPublicState((snap.val() as PublicRoomState | null) ?? null);
+        pub = snap.val() as PublicRoomState | null;
+        publishPair();
       }, onRoomError);
 
       const unsubPresence = onValue(ref(db, paths.presenceRoot), (snap) => {
@@ -328,7 +336,8 @@ export function useRoomSync(initialSession: SavedRoomSession | null): UseRoomSyn
 
       const unsubPrivate = onValue(ref(db, paths.privateOf(myRole)), (snap) => {
         const nextPrivate = (snap.val() as PrivatePlayerState | null) ?? null;
-        setPrivateState(nextPrivate);
+        mine = nextPrivate;
+        publishPair();
         if (
           nextPrivate?.error &&
           nextPrivate.error.id !== lastSeenErrorIdRef.current
@@ -512,7 +521,7 @@ export function useRoomSync(initialSession: SavedRoomSession | null): UseRoomSyn
   }, [restoring, attachPhoneListeners, attachDisplayListeners, connect, stopSession]);
 
   // TV만 공개 시점을 결정한다. 잠금 해제나 새로고침으로 늦어진 타이머도 원본부터 재검사한다.
-  const deadline = safeParse<SeriesHostState>(hostState?.seriesJson)?.deadline;
+  const deadline = roomDeadline(hostState);
   useEffect(() => {
     if (role !== 'display' || !roomCode || !online || restoring || deadline == null) return;
     const db = getRealtimeDb();
@@ -522,13 +531,13 @@ export function useRoomSync(initialSession: SavedRoomSession | null): UseRoomSyn
       window.clearTimeout(timer);
       const host = hostStateRef.current;
       if (!roomActive.current || !host || host.roomCode !== roomCode ||
-          safeParse<SeriesHostState>(host.seriesJson)?.deadline !== deadline) return;
+          roomDeadline(host) !== deadline) return;
       const now = Date.now();
       if (now < deadline) {
         timer = window.setTimeout(tick, deadline - now);
         return;
       }
-      const next = advanceSeriesClock(host, now);
+      const next = advanceRoomClock(host, now);
       if (next === host) return;
       hostStateRef.current = next;
       setHostState(next);

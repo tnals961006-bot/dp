@@ -36,6 +36,7 @@ export interface HSState {
   round: number;
   chips: Pair<number>;
   pot: number;
+  openingChips?: Pair<number>;
   carry: number;
   target: number | null;
   deck: DeckCard[];
@@ -45,7 +46,7 @@ export interface HSState {
   acted: Pair<boolean>;
   stayed: Pair<boolean>;
   showdown: ShowdownResult | null;
-  fold: { by: PlayerRole; winner: PlayerRole; pot: number; lastRaise?: number; revealed?: boolean } | null;
+  fold: { by: PlayerRole; winner: PlayerRole; pot: number; lastRaise?: number; net?: number; decideBy?: number; revealed?: boolean } | null;
   logs: { round: number; target: number; pot: number; winner: PlayerRole | null; summary: string }[];
   lastAction: string | null;
   winner: PlayerRole | null;
@@ -57,7 +58,7 @@ export type HSAction =
   | { type: 'CALL' }
   | { type: 'RAISE'; amount: number }
   | { type: 'FOLD' }
-  | { type: 'SHOW_HAND'; round: number }
+  | { type: 'SHOW_HAND' | 'KEEP_HAND' | 'EXPIRE_HAND'; round: number }
   | { type: 'HIT' }
   | { type: 'STAY' }
   | { type: 'FINISH_ROUND' }
@@ -94,7 +95,7 @@ function enterShowdown(s: HSState, chips: Pair<number>, pot: number): HSState {
         target: s.target!,
         pot,
         winner: w,
-        summary: `${result.p1Summary.sum} vs ${result.p2Summary.sum} · ${w ? `+${pot}칩` : '팟 반분'}`,
+        summary: `${result.p1Summary.sum} vs ${result.p2Summary.sum} · ${w ? `팟 ${pot}칩` : '팟 반분'}`,
       },
     ],
   };
@@ -133,7 +134,7 @@ export const hitStayEngine: MultiplayerGameEngine<HSState, HSAction> = {
     };
   },
 
-  apply(s, actor, action, rng = Math.random) {
+  apply(s, actor, action, rng = Math.random, now = Date.now()) {
     switch (action.type) {
       case 'ROLL': {
         if (s.phase !== 'dice-roll') return { error: '지금은 주사위를 굴릴 수 없습니다.' };
@@ -150,6 +151,7 @@ export const hitStayEngine: MultiplayerGameEngine<HSState, HSAction> = {
             target,
             deck: remainingDeck,
             hands: { p1: p1Hand, p2: p2Hand },
+            openingChips: s.chips,
             chips: { p1: s.chips.p1 - a1, p2: s.chips.p2 - a2 },
             pot: s.carry + a1 + a2,
             carry: 0,
@@ -172,13 +174,14 @@ export const hitStayEngine: MultiplayerGameEngine<HSState, HSAction> = {
         const opp = otherRole(actor);
         if (action.type === 'FOLD') {
           const pot = s.pot;
+          const net = s.openingChips ? s.chips[opp] + pot - s.openingChips[opp] : undefined;
           return {
             state: {
               ...s,
               phase: 'fold-result',
               chips: { ...s.chips, [opp]: s.chips[opp] + pot },
-              fold: { by: actor, winner: opp, pot, lastRaise: Math.max(0, s.streetBets[opp] - s.streetBets[actor]) },
-              logs: [...s.logs, { round: s.round, target: s.target ?? 0, pot, winner: opp, summary: `폴드 · +${pot}칩` }],
+              fold: { by: actor, winner: opp, pot, net, decideBy: now + 8000, lastRaise: Math.max(0, s.streetBets[opp] - s.streetBets[actor]) },
+              logs: [...s.logs, { round: s.round, target: s.target ?? 0, pot, winner: opp, summary: `폴드 · 팟 ${pot}칩${net == null ? '' : ' · 순이익 +' + net + '칩'}` }],
               lastAction: '폴드!',
             },
           };
@@ -260,13 +263,22 @@ export const hitStayEngine: MultiplayerGameEngine<HSState, HSAction> = {
         };
       }
 
-      case 'SHOW_HAND': {
-        if (s.phase !== 'fold-result' || !s.fold || s.fold.winner !== actor || s.fold.revealed || action.round !== s.round)
-          return { error: '이번 라운드의 폴드 승자만 패를 공개할 수 있습니다.' };
-        return { state: { ...s, fold: { ...s.fold, revealed: true } } };
+      case 'SHOW_HAND':
+      case 'KEEP_HAND':
+      case 'EXPIRE_HAND': {
+        const f = s.fold;
+        if (s.phase !== 'fold-result' || !f?.decideBy || f.revealed != null || action.round !== s.round)
+          return { error: '이미 공개 여부가 결정됐습니다.' };
+        const expired = now >= f.decideBy;
+        if (action.type === 'EXPIRE_HAND' ? actor !== 'display' || !expired : f.winner !== actor)
+          return { error: '이번 라운드의 승자만 결정할 수 있습니다.' };
+        // 늦게 도착한 공개 명령도 비공개로 확정한다. 칩은 폴드 시점에 이미 정산했다.
+        const revealed = !expired && action.type === 'SHOW_HAND';
+        return { state: { ...s, fold: { ...f, revealed, decideBy: undefined } } };
       }
 
       case 'FINISH_ROUND': {
+        if (s.fold?.decideBy) return { error: '승자가 패 공개 여부를 정하고 있습니다.' };
         if (s.phase !== 'showdown' && s.phase !== 'fold-result') return { error: '라운드가 끝나지 않았습니다.' };
         const bankrupt = s.chips.p1 <= 0 || s.chips.p2 <= 0;
         if (bankrupt || s.round >= TOTAL_ROUNDS) {
@@ -299,12 +311,12 @@ export const hitStayEngine: MultiplayerGameEngine<HSState, HSAction> = {
   },
 
   publicView(s) {
-    const revealAll = s.phase === 'showdown' || s.phase === 'finished' && s.showdown !== null;
+    const revealAll = !!s.showdown;
     // 저장된 이전 경기의 카드 ID도 공용 화면에 전달하지 않는다.
     const cardsPublic = (role: PlayerRole) =>
       s.hands[role].map((c, index) => ({
         id: `${s.round}-${role}-${index}`,
-        faceUp: c.faceUp || !!(s.fold?.revealed && s.fold.winner === role),
+        faceUp: c.faceUp || revealAll || !!(s.fold?.revealed && s.fold.winner === role),
         value: c.faceUp || revealAll || (s.fold?.revealed && s.fold.winner === role) ? c.value : null,
       }));
     return {
@@ -336,7 +348,8 @@ export const hitStayEngine: MultiplayerGameEngine<HSState, HSAction> = {
     const hand = s.hands[role];
     return {
       role,
-      hand: hand.map((c) => ({ id: c.id, value: c.value, faceUp: c.faceUp })),
+      hand: hand.map((c, index) => ({ id: `${s.round}-${role}-${index}`, value: c.value,
+        faceUp: c.faceUp || !!s.showdown || !!(s.fold?.revealed && s.fold.winner === role) })),
       sum: s.target !== null ? evaluateHand(hand, s.target).sum : hand.reduce((a, c) => a + c.value, 0),
       bust: s.target !== null ? evaluateHand(hand, s.target).isBust : false,
       callAmount: isBetting(s.phase) && myTurn ? callAmountFor(s, role) : 0,
@@ -354,7 +367,7 @@ export const hitStayEngine: MultiplayerGameEngine<HSState, HSAction> = {
     const sd = s.round > TOTAL_ROUNDS ? ' (서든데스)' : '';
     switch (s.phase) {
       case 'dice-roll':
-        return `${s.round}라운드${sd} · 선공 ${names[first]}이(가) 주사위를 굴리세요 (공용 화면 터치 가능)`;
+        return `${s.round}라운드${sd} · 선공 ${names[first]}이(가) 주사위를 굴리세요`;
       case 'betting-1':
         return `${s.round}라운드 1차 베팅 · ${names[s.turn]} 차례`;
       case 'hit-stay':
@@ -364,7 +377,8 @@ export const hitStayEngine: MultiplayerGameEngine<HSState, HSAction> = {
       case 'showdown':
         return `${s.round}라운드 쇼다운!`;
       case 'fold-result':
-        return `${names[s.fold!.by]} 폴드 · ${names[s.fold!.winner]} +${s.fold!.pot}칩`;
+        return s.fold?.decideBy ? `${names[s.fold.winner]}님이 패 공개 여부를 정하고 있습니다`
+          : `${names[s.fold!.by]} 폴드 · ${names[s.fold!.winner]} 팟 ${s.fold!.pot}칩 획득`;
       case 'tie-decision':
         return `칩 ${s.chips.p1} : ${s.chips.p2} 동점 — 서든데스 라운드로 승부`;
       case 'finished':
@@ -377,6 +391,7 @@ export const hitStayEngine: MultiplayerGameEngine<HSState, HSAction> = {
   },
 
   turn(s) {
+    if (s.fold?.decideBy) return s.fold.winner;
     if (isBetting(s.phase) || s.phase === 'hit-stay') return s.turn;
     if (s.phase === 'dice-roll') return firstMoverOf(s.round);
     return null;

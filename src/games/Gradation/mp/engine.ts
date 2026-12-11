@@ -37,6 +37,8 @@ export interface BlackDuel {
 export interface GradState {
   phase: GradPhase;
   round: number;
+  nextHider?: PlayerRole;
+  revealUntil?: number;
   arrangements: { p1: number[] | null; p2: number[] | null };
   /** 사용한 통: slot -> 사용 라운드 */
   used: { p1: Record<string, number>; p2: Record<string, number> };
@@ -53,7 +55,7 @@ export interface GradState {
 export type GradAction =
   | { type: 'SETUP'; arrangement: number[] }
   | { type: 'PICK'; slot: number }
-  | { type: 'NEXT' }
+  | { type: 'NEXT' | 'END_REVEAL' }
   | { type: 'START_SD' }
   | { type: 'SD_PICK'; value: number }
   | { type: 'SD_NEXT' };
@@ -72,6 +74,13 @@ function judge(a: number, b: number): PlayerRole | null {
   if (a > b) return 'p1';
   if (b > a) return 'p2';
   return null;
+}
+
+export function clinchingPlayer(scores: GradState['scores'], round: number): PlayerRole | null {
+  const remaining = TOTAL_ROUNDS - round;
+  const gap = scores.p1 - scores.p2;
+  if (Math.abs(gap) > remaining + 1 || gap === 0) return null;
+  return Math.abs(gap) + 1 > remaining ? (gap > 0 ? 'p1' : 'p2') : null;
 }
 
 export const gradationEngine: MultiplayerGameEngine<GradState, GradAction> = {
@@ -93,7 +102,12 @@ export const gradationEngine: MultiplayerGameEngine<GradState, GradAction> = {
     };
   },
 
-  apply(s, actor, action, rng = Math.random) {
+  apply(s, actor, action, rng = Math.random, now = Date.now()) {
+    if (s.revealUntil != null) {
+      if (actor === 'display' && action.type === 'END_REVEAL' && now >= s.revealUntil)
+        return { state: { ...s, revealUntil: undefined } };
+      return { error: '두 통의 숫자를 공개하고 있습니다.' };
+    }
     switch (action.type) {
       case 'SETUP': {
         if (actor === 'display') return { error: '폰에서만 배치할 수 있습니다.' };
@@ -140,7 +154,7 @@ export const gradationEngine: MultiplayerGameEngine<GradState, GradAction> = {
             secondPick: pick,
             scores,
             history: [...s.history, { round: s.round, first: first.role, p1, p2, winner }],
-            phase: 'round-reveal',
+            phase: 'round-reveal', revealUntil: now + 1200,
           },
           log: `${s.round}라운드 공개`,
         };
@@ -158,7 +172,7 @@ export const gradationEngine: MultiplayerGameEngine<GradState, GradAction> = {
           };
         }
         // 실제로 사용한 양 끝 검정 통의 숫자는 정규전이 끝나면 모두 공개되어 있다.
-        const hider = rng() < 0.5 ? 'p1' : 'p2';
+        const hider = s.nextHider ?? (rng() < 0.5 ? 'p1' : 'p2');
         const row = s.arrangements[hider]!;
         const duel: BlackDuel = { hider, choices: [row[0], row[row.length - 1]] };
         return { state: { ...s, phase: 'tie-decision', sd: { ...s.sd, duel } } };
@@ -184,7 +198,7 @@ export const gradationEngine: MultiplayerGameEngine<GradState, GradAction> = {
         if (!Number.isInteger(v) || v < 0 || v > 9) return { error: '0~9 사이 숫자를 고르세요.' };
         const sd = { ...s.sd, [actor]: v };
         const both = sd.p1 !== null && sd.p2 !== null;
-        return { state: { ...s, sd, phase: both ? 'sd-reveal' : 'sd-commit' } };
+        return { state: { ...s, sd, phase: both ? 'sd-reveal' : 'sd-commit', revealUntil: both ? now + 1200 : undefined } };
       }
 
       case 'SD_NEXT': {
@@ -238,6 +252,7 @@ export const gradationEngine: MultiplayerGameEngine<GradState, GradAction> = {
       phase: s.phase,
       round: s.round,
       totalRounds: TOTAL_ROUNDS,
+      revealing: !!s.revealUntil,
       firstMover: firstMoverOf(s.round),
       mover: currentMover(s),
       setupDone: { p1: s.arrangements.p1 !== null, p2: s.arrangements.p2 !== null },
@@ -273,6 +288,10 @@ export const gradationEngine: MultiplayerGameEngine<GradState, GradAction> = {
   },
 
   banner(s, names) {
+    const leader = clinchingPlayer(s.scores, s.round);
+    if (leader && (s.phase === 'turn-first' || s.phase === 'turn-second')) {
+      return `${names[leader]}님이 이번 라운드를 이기면 승리가 확정됩니다`;
+    }
     switch (s.phase) {
       case 'setup': {
         const waiting = (['p1', 'p2'] as const).filter((r) => !s.arrangements[r]).map((r) => names[r]);

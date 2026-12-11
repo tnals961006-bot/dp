@@ -3,6 +3,8 @@ import type { GameId } from '../games/types';
 import type { EngineOutcome } from './engine';
 import type { PlayerRole } from './types';
 
+import { TOURNAMENT_BONUS_PIECES } from '../utils/tournament';
+
 export const SERIES_GAMES: readonly GameId[] = [
   'gradation', 'hit-stay', 'point-omok', 'formula-light', 'card-janggi', 'wall-baduk',
 ];
@@ -19,6 +21,8 @@ export interface SeriesSlot {
 }
 interface SeriesBase {
   id: string;
+  finishedAt?: number;
+  bonus?: number;
   phase: SeriesPhase;
   wins: Pair<number>;
   currentSetIndex: number;
@@ -29,6 +33,7 @@ interface SeriesBase {
   counting: boolean;
 }
 export interface SeriesHostState extends SeriesBase {
+  profiles?: Partial<Pair<string>>;
   bans: Pair<GameId | null>;
   picks: Pair<GameId | null>;
 }
@@ -45,7 +50,7 @@ export interface SeriesPrivateView {
 }
 export type SeriesAction =
   | { type: 'SERIES'; command: 'OPEN' | 'START_SET' | 'RESET' | 'LOBBY' }
-  | { type: 'SERIES'; command: 'SUBMIT_BAN' | 'SUBMIT_PICK'; gameId: GameId };
+  | { type: 'SERIES'; command: 'SUBMIT_BAN' | 'SUBMIT_PICK'; gameId: GameId; profile?: string };
 
 export function createSeries(id: string): SeriesHostState {
   return {
@@ -61,6 +66,7 @@ export function projectSeriesPublic(s: SeriesHostState): SeriesPublicView {
   const bansOpen = phase !== 'draft-ban' && !(phase === 'ban-reveal' && counting);
   return {
     id, phase, wins, currentSetIndex, seriesWinner, deadline, counting,
+    finishedAt: s.finishedAt, bonus: s.bonus,
     banSubmitted: { p1: !!s.bans.p1, p2: !!s.bans.p2 },
     pickSubmitted: { p1: !!s.picks.p1, p2: !!s.picks.p2 },
     revealedBans: bansOpen && s.bans.p1 && s.bans.p2 ? { p1: s.bans.p1, p2: s.bans.p2 } : null,
@@ -157,7 +163,7 @@ export function finishSet(s: SeriesHostState, result: EngineOutcome | 'draw', no
   }
   const seriesWinner = slot.winner && wins[slot.winner] === 2 ? slot.winner : null;
   return {
-    ...s, wins, seriesWinner, phase: seriesWinner ? 'series-finished' : 'set-result',
+    ...s, wins, seriesWinner, ...(seriesWinner ? { finishedAt: now, bonus: TOURNAMENT_BONUS_PIECES } : {}), phase: seriesWinner ? 'series-finished' : 'set-result',
     lineup: s.lineup.map((v, n) => n === i ? slot : v),
     currentSetIndex: seriesWinner || !slot.winner ? i : i + 1,
     // 판정은 즉시 저장하고 마지막 수와 정답을 볼 시간을 준다.

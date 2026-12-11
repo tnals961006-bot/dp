@@ -17,7 +17,8 @@ import { AutoFit } from './arena/AutoFit';
 import { ArenaStage, ChamferBox, HexPiece, HudTag, Nameplate, P_THEME, PIECE_IMG } from './arena/Arena';
 import { CountdownOverlay, useCountdownOnStart } from './arena/Countdown';
 import { ResultSequence, useResultOnFinish, type ResultPhase } from './arena/ResultSequence';
-import { showingLastMove, type SeriesPublicView } from '../../multiplayer/seriesEngine';
+import { celebrateOnce } from '../../multiplayer/seriesSeason';
+import { showingLastMove, type SeriesHostState, type SeriesPublicView } from '../../multiplayer/seriesEngine';
 import { SeriesDisplay, SeriesScoreHeader } from './SeriesViews';
 
 interface DisplayRoomViewProps {
@@ -141,7 +142,7 @@ export function DisplayRoomView({ roomSync, sound }: DisplayRoomViewProps) {
     return (
       <ArenaStage dim={0.62}>
         <div className="absolute z-10" style={{ right: u(.5), top: u(.25) }}>{soundButton}</div>
-        <SeriesDisplay s={series} names={publicState.names} paused={roomSync.paused} sound={sound} />
+        <SeriesDisplay profiles={safeParse<SeriesHostState>(roomSync.hostState?.seriesJson)?.profiles} s={series} names={publicState.names} paused={roomSync.paused} sound={sound} />
       </ArenaStage>
     );
   }
@@ -373,7 +374,7 @@ export function DisplayRoomView({ roomSync, sound }: DisplayRoomViewProps) {
   const isResult = publicState.stage === 'result';
   const gameTitle = selectedGameDef?.title ?? '실시간 대결';
   const turn = publicState.turn;
-  const caption = isResult ? null : publicState.lastActionLog || null;
+  const caption = isResult ? null : publicState.statusBanner || publicState.lastActionLog || null;
   const winner = publicState.winnerRole;
   const flying = isResult && showResult && resultPhase !== 'landed';
   const shownPieces = (r: Role) => publicState.pieces[r] - (flying && winner === r ? 1 : 0);
@@ -399,7 +400,7 @@ export function DisplayRoomView({ roomSync, sound }: DisplayRoomViewProps) {
         bg="rgba(10,8,9,0.86)"
         className="absolute"
         style={{ left: u(2.5), right: u(2.5), top: u(6.8), bottom: u(9.6) }}
-        innerClassName={series ? 'overflow-hidden series-board' : 'overflow-hidden'}
+        innerClassName={`overflow-hidden duel-stage stage-${publicState.selectedGame}${series ? ' series-board' : ''}`}
         innerStyle={{ padding: `${u(1.2)} ${u(1.6)}` }}
       >
         {roomSync.paused && (
@@ -438,8 +439,8 @@ export function DisplayRoomView({ roomSync, sound }: DisplayRoomViewProps) {
         </div>
         <div className="min-w-0 flex-1 text-center">
           {caption && (
-            <ChamferBox small border="rgba(212,168,75,0.45)" bg="rgba(11,9,10,0.85)" className="inline-block max-w-full" innerStyle={{ padding: `${u(0.5)} ${u(2)}` }}>
-              <p className="truncate" style={{ fontSize: u(1.35) }}>{caption}</p>
+            <ChamferBox small border="rgba(212,168,75,0.45)" bg="rgba(11,9,10,0.85)" className="inline-block max-w-full" innerStyle={{ padding: `${u(0.5)} ${u(1.2)}` }}>
+              <p className="break-keep leading-tight" style={{ fontSize: u(1.25) }}>{caption}</p>
             </ChamferBox>
           )}
         </div>
@@ -467,8 +468,10 @@ export function DisplayRoomView({ roomSync, sound }: DisplayRoomViewProps) {
             if (ph === 'title') sound.roundWin();
           }}
           onLand={() => {
-            sound.gameVictory();
-            fireConfetti(winner, false);
+            celebrateOnce(`${roomCode}-${publicState.sessionId}`, () => {
+              sound.gameVictory();
+              fireConfetti(winner, false);
+            });
           }}
           onNext={() => {
             sound.click();

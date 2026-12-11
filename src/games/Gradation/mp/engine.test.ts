@@ -10,6 +10,13 @@ function ok(r: ReturnType<typeof E.apply>): GradState {
   return r.state;
 }
 
+function reveal(s: GradState) {
+  assert.ok(s.revealUntil);
+  assert.ok('error' in E.apply(s, 'p1', { type: 'END_REVEAL' }, Math.random, s.revealUntil!));
+  assert.ok('error' in E.apply(s, 'display', { type: 'END_REVEAL' }, Math.random, s.revealUntil! - 1));
+  return ok(E.apply(s, 'display', { type: 'END_REVEAL' }, Math.random, s.revealUntil!));
+}
+
 test('setup is simultaneous and validated', () => {
   let s = E.init({ p1: 'a', p2: 'b' });
   assert.ok('error' in E.apply(s, 'p1', { type: 'SETUP', arrangement: [9, 9, 9, 9, 9, 9, 9] }));
@@ -32,7 +39,7 @@ test('turn order, hidden values, scoring and full match to finish', () => {
   s = ok(E.apply(s, 'p2', { type: 'PICK', slot: 0 })); // 1
   assert.equal(s.phase, 'round-reveal');
   assert.deepEqual(s.scores, { p1: 1, p2: 0 });
-  s = ok(E.apply(s, 'display', { type: 'NEXT' }));
+  s = ok(E.apply(reveal(s), 'display', { type: 'NEXT' }));
   assert.equal(E.turn(s), 'p2', 'round 2 first mover is p2');
   assert.ok('error' in E.apply(s, 'p2', { type: 'PICK', slot: 0 }), 'used slot rejected');
   // play remaining rounds with slots in order
@@ -44,7 +51,7 @@ test('turn order, hidden values, scoring and full match to finish', () => {
     const take = (role: 'p1' | 'p2') => (role === 'p1' ? p1Slots : p2Slots).shift()!;
     s = ok(E.apply(s, first, { type: 'PICK', slot: take(first) }));
     s = ok(E.apply(s, second, { type: 'PICK', slot: take(second) }));
-    s = ok(E.apply(s, 'p1', { type: 'NEXT' }));
+    s = ok(E.apply(reveal(s), 'p1', { type: 'NEXT' }));
   }
   assert.ok(['finished', 'tie-decision'].includes(s.phase));
   if (s.phase === 'finished') assert.ok(E.outcome(s));
@@ -56,11 +63,11 @@ test('sudden death resolves ties', () => {
   s = ok(E.apply(s, 'p1', { type: 'SD_PICK', value: 4 }));
   assert.equal((E.publicView(s) as { sd: { values: unknown } }).sd.values, null);
   s = ok(E.apply(s, 'p2', { type: 'SD_PICK', value: 4 }));
-  s = ok(E.apply(s, 'display', { type: 'SD_NEXT' }));
+  s = ok(E.apply(reveal(s), 'display', { type: 'SD_NEXT' }));
   assert.equal(s.phase, 'sd-commit');
   assert.equal(s.sd.round, 2);
   s = ok(E.apply(s, 'p1', { type: 'SD_PICK', value: 2 }));
   s = ok(E.apply(s, 'p2', { type: 'SD_PICK', value: 7 }));
-  s = ok(E.apply(s, 'display', { type: 'SD_NEXT' }));
+  s = ok(E.apply(reveal(s), 'display', { type: 'SD_NEXT' }));
   assert.equal(E.outcome(s)?.winner, 'p2');
 });

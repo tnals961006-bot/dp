@@ -21,7 +21,7 @@ export interface EngineOutcome {
 export interface MultiplayerGameEngine<S = unknown, A = unknown> {
   id: GameId;
   init(names: { p1: string; p2: string }, rng?: () => number): S;
-  apply(state: S, actor: ActorRole, action: A, rng?: () => number): EngineApplyResult<S>;
+  apply(state: S, actor: ActorRole, action: A, rng?: () => number, now?: number): EngineApplyResult<S>;
   publicView(state: S): unknown;
   privateView(state: S, role: PlayerRole): unknown;
   outcome(state: S): EngineOutcome | null;

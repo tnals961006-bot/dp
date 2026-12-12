@@ -8,12 +8,12 @@ import {BoardScreen} from './screens/BoardScreen'
 import {ResultScreen} from './screens/ResultScreen'
 import {SetupScreen} from './screens/SetupScreen'
 import {TeacherBar,Hold} from './components/TeacherBar'
-import {apply,practice,timed} from './tower/game'
+import {apply,practice,timed,lesson} from './tower/game'
 import type {Action,GameState,Settings,Round} from './tower/types'
 import {generate,type Query} from './tower/generator'
 import SolverWorker from './tower/solver.worker?worker&inline'
 
-const initial=practice()
+const initial=practice(lesson)
 const key='class.tower.v2'
 const portable=typeof __PORTABLE__!=='undefined'&&__PORTABLE__
 declare const __PORTABLE__:boolean
@@ -103,7 +103,7 @@ export function ClassroomApp(){
    const cfg=settings??s.settings
    try{
      const q:Query={seed:Math.floor(Math.random()*4294967296),mode:cfg.mode,difficulty:cfg.difficulty,
-        board:settings||shuffle?undefined:s.board,last:settings?undefined:s.round}
+        roundNo:cfg.lesson?(settings?1:s.round.no+1):undefined,board:settings||shuffle?undefined:s.board,last:settings?undefined:s.round}
      const result=await calculate(q)
      if(!result){if(settings||shuffle)warn('새 배치를 만들지 못했어요. 다시 시도해 주세요.');else show('shuffle');return}
      if(settings)dispatch({type:'START',settings,...result})
@@ -121,6 +121,7 @@ export function ClassroomApp(){
    const from=ref.current.phase
    tick();if(ref.current.phase!==from)return
    switch(x){
+     case 'lesson':void build({...lesson,teams:s.settings.teams});break
      case 'start':void build(s.settings);break
      case 'next':void build();break
      case 'sound':sound.toggleMute();break
@@ -154,6 +155,10 @@ export function ClassroomApp(){
    if(panel==='skip')return confirm('이번 문제를 넘길까요?','득점 없이 무효로 기록하고 최소 풀이를 확인해요.','무효 처리',()=>dispatch({type:'VOID'}))
    if(panel==='shuffle')return confirm('현재 배치에서 새 문제가 없어요.','같은 난이도에서 블록을 다시 섞어 다음 라운드를 시작할까요?','다시 섞기',()=>void build(undefined,true))
    if(panel==='give')return confirm('도전을 포기할까요?',(s.round.declarations.length>1?'2':'1')+'점을 잃고 이번 도전이 끝나요.','도전 포기',()=>dispatch({type:'GIVE_UP'}))
+   if(panel==='bonus')return <><h2>최소 풀이 보너스 · 모둠당 1점</h2>
+    <p>도전 전에 적어 둔 {s.round.minMoves}회 풀이를 옆 모둠과 확인하세요. 다른 경로도 목표 수와 층수가 맞으면 인정해요. 도전 모둠도 받을 수 있어요.</p>
+    <div className="bonusGrid">{s.teams.map(t=><button key={t.id} className={s.round.bonus?.includes(t.id)?'on':''} aria-pressed={!!s.round.bonus?.includes(t.id)} onClick={()=>dispatch({type:'BONUS',teamId:t.id})}>{t.name}　{s.round.bonus?.includes(t.id)?'✓ +1':'＋'}</button>)}</div>
+    <div className="bottomRow"><p>누르면 즉시 반영되고 다시 누르면 취소돼요.</p><button className="gold" onClick={close}>완료</button></div></>
    if(panel==='score')return <><h2>점수 수정</h2>{s.teams.map((t,i)=><div className="adjust" key={i}><b style={{color:t.color}}>{t.name}</b><div className="fill"/>{[-1,1].map(n=><div key={n}>{n===1&&<strong>{changes[i]}</strong>}<button onClick={()=>edit(changes.map((v,k)=>k===i?v+n:v))}>{n===1?'+':'−'}</button></div>)}</div>)}
     <div className="bottomRow"><button onClick={close}>취소</button><button className="gold" onClick={()=>{changes.forEach((v,i)=>{if(v!==s.teams[i].score)dispatch({type:'ADJUST_SCORE',teamId:i,delta:v-s.teams[i].score})});close()}}>저장</button></div></>
    if(panel==='hint')return <><h2>한 번에 13을 만드는 법</h2><p>처음 배치에서 A 탑의 맨 아래 5를 누르고, 아래의 <b>뒤집기</b>를 누르세요. A에 다시 놓으면 위에서부터 5 × 2 + 3이 돼요.</p><button className="gold" onClick={()=>{close();act('reset')}}>처음 배치로 연습</button></>
@@ -165,12 +170,12 @@ export function ClassroomApp(){
      <strong>{s.settings.mode==='priority'?'7 + 3 × 5 = 22':'(7 + 3) × 5 = 50'}<small>{s.settings.mode==='priority'?'곱셈 먼저':'위에서부터 차례로'}</small></strong>
     </div>
     <div className="ruleGrid">
-     <div><b>블록 집기와 뒤집기</b><p>누른 블록과 그 위를 함께 집어요. 다른 탑에 그대로 놓거나 뒤집어 놓으면 1회예요. 제자리에서는 뒤집어야 1회로 세요. 블록 한 개도 가능해요.</p></div>
-     <div><b>생각과 선언</b><p>미니 보드에 순서를 적고 모둠장이 1~9회 중 하나를 외쳐요. 선생님은 모둠과 횟수를 눌러요. 동시에 외치면 작은 수가 우선이고, 같으면 가위바위보로 정해요.</p></div>
+     <div><b>블록 집기와 뒤집기</b><p>누른 블록과 그 위를 함께 집어요. 다른 탑에 그대로 놓거나 뒤집어 놓으면 1회예요. 제자리에서는 뒤집어야 1회로 세요. {s.settings.lesson?'제자리 뒤집기는 두 개부터 가능해요.':'블록 한 개도 가능해요.'}</p></div>
+     <div><b>생각과 선언</b><p>{s.settings.lesson?'처음 20초는 모두 작전을 적어요. 이후 모둠장만 횟수를 외쳐요. 도전 시작 전에 펜을 내려놓으세요.':'미니 보드에 순서를 적고 모둠장이 1~9회 중 하나를 외쳐요. 선생님은 모둠과 횟수를 눌러요.'} 동시에 외치면 작은 수가 우선이고, 같으면 가위바위보로 정해요.</p></div>
      <div><b>가로채기</b><p>각 모둠은 한 번씩만 선언해요. 첫 선언 뒤에는 더 작은 수로 가로챌 수 있어요. 가장 적게 부른 모둠만 도전해요. 아무도 선언하지 않으면 무효예요.</p></div>
      <div><b>도전과 점수</b><p>대표가 번호순으로 돌아가며 혼자 조작해요. 선언한 횟수를 다 쓴 뒤 판정해요. 첫 선언은 ±1점, 가로채기는 ±2점이에요. 포기와 시간 초과는 실패예요.</p></div>
     </div>
-    <div className="bottomRow"><p>배치는 다음 라운드로 이어져요. 7층 이상은 탑 이름을 눌러 확대하세요.<br/>교사 버튼은 0.6초간 누르세요. 화면 꺼짐 방지 {lock.isActive?'작동 중':'기기 설정 확인 필요'}</p><div className="fill"/><button className="gold" onClick={close}>확인</button></div>
+    <div className="bottomRow"><p>{s.settings.lesson?'도전 전에 최소 풀이를 적은 모든 모둠은 1점 추가! 무효 문제는 제외해요.':'배치는 다음 라운드로 이어져요. 7층 이상은 탑 이름을 눌러 확대하세요.'}<br/>교사 버튼은 0.6초간 누르세요. 화면 꺼짐 방지 {lock.isActive?'작동 중':'기기 설정 확인 필요'}</p><div className="fill"/><button className="gold" onClick={close}>확인</button></div>
    </div>
  }
  const final=s.phase==='final'&&!review

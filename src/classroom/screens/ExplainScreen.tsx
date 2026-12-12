@@ -6,8 +6,8 @@ import {replay} from '../tower/replay'
 import {bid} from '../tower/game'
 import type {Round,Mode} from '../tower/types'
 
-type Props={r:Round;mode:Mode;exit:()=>void;exitText:string;teamName?:string;blocked:boolean}
-export function ExplainScreen({r,mode,exit,exitText,teamName,blocked}:Props){
+type Props={r:Round;mode:Mode;exit:()=>void;exitText:string;teamName?:string;blocked:boolean;lesson?:boolean}
+export function ExplainScreen({r,mode,exit,exitText,teamName,blocked,lesson}:Props){
  const [index,setIndex]=useState(0),[auto,setAuto]=useState(false)
  const [attempt,setAttempt]=useState(false)
  const {path,boards,hits}=useMemo(()=>replay(r,mode,attempt),[r,mode,attempt])
@@ -53,7 +53,7 @@ export function ExplainScreen({r,mode,exit,exitText,teamName,blocked}:Props){
     <b>{index} / {path.length}</b>
     <button disabled={end} onClick={()=>seek(index+1)}>다음 수</button>
     <button onClick={()=>{if(end)setIndex(0);setAuto(!auto)}}>{auto?<Pause/>:<Play/>}{auto?'멈춤':'자동 재생'}</button>
-    <div className="fill"/>{!attempt&&!end&&<small>금색 테두리 안의 블록을 옮겨요.</small>}
+    <div className="fill"/>{lesson&&r.result!=='void'?<small>작전지를 확인한 뒤 아래에서 보너스를 주세요.</small>:!attempt&&!end&&<small>금색 테두리 안의 블록을 옮겨요.</small>}
     <button className="gold" onClick={exit}>{exitText}</button>
    </div>
  </>

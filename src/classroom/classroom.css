@@ -206,3 +206,10 @@ body{margin:0;overflow:hidden;background:#090c18}
 .teachHold>span:last-child>span:last-child{font-weight:500;color:#abb5d0}
 .stage .teachHold:active{translate:none}
 .stage .stack .block:disabled{filter:none}
+.planning b,.bonusLog{color:var(--gold)}
+.planning progress{accent-color:var(--gold);width:265px;height:28px}
+.bonusGrid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:32px 0}
+.bonusGrid button{min-height:80px}
+.bonusLog{font-size:19px;margin-top:6px}
+.setup .bottomRow p{font-size:20px}
+.playback small{max-width:470px}

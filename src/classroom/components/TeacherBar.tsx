@@ -53,12 +53,13 @@ export function TeacherBar({s,act,muted,full,canSave}:{s:GameState;act:(a:string
   return <div className="teacher">
     <button onClick={()=>act('help')}><BookOpen/>게임 방법</button>
     <button onClick={()=>act('setup')}><Settings/>게임 설정</button>
+    {s.phase==='explain'&&s.settings.lesson&&s.round.result!=='void'&&<button className="on" onClick={()=>act('bonus')}>최소 풀이 +1 · {s.round.bonus?.length??0}모둠</button>}
     {practice?<><button onClick={()=>act('undo')} disabled={!s.round.moves.length}><Undo2/>되돌리기</button>
       <button onClick={()=>act('reset')}><TimerReset/>연습 초기화</button></>:<>
-      <Hold off={!play} act={()=>act('pause')}>{s.paused?<Play/>:<Pause/>}{s.paused?'재개':'정지'}</Hold>
+      {s.phase!=='explain'&&<><Hold off={!play} act={()=>act('pause')}>{s.paused?<Play/>:<Pause/>}{s.paused?'재개':'정지'}</Hold>
       <Hold off={!play} act={()=>act('more')}>+30초</Hold>
       <Hold off={!canUndo} act={()=>act('undo')}><Undo2/>되돌리기</Hold>
-      <Hold act={()=>act('score')}><SlidersHorizontal/>점수 수정</Hold>
+      </>}<Hold act={()=>act('score')}><SlidersHorizontal/>점수 수정</Hold>
       {s.phase==='explain'?<Hold act={()=>act('finish')}><Flag/>종료</Hold>:<Hold off={!play&&s.phase!=='ready'} act={()=>act('skip')}><SkipForward/>넘기기</Hold>}
     </>}
     <div className="fill"/>

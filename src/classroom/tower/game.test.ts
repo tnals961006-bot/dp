@@ -174,3 +174,35 @@ test('paused undercut cannot be closed or undone and invalid elapsed values are 
   assert('error' in apply(paused,{type:'TEACHER_UNDO'}))
   for(const elapsed of [0,-1,NaN,Infinity,0.1])assert('error' in apply(init(),{type:'TICK',elapsed}))
 })
+import {lesson} from './game'
+test('lesson protects planning time, disallows padding, records reversible bonus for several teams',()=>{
+ const p=practice(lesson)
+ let s=step(step(p,{type:'START',settings:lesson,board:p.board,problem:p.round}),{type:'REVEAL'})
+ s=step(s,{type:'TICK',elapsed:19})
+ assert.equal(s.plan,1)
+ assert('error'in apply(s,{type:'DECLARE',teamId:0,moves:1,at:0}))
+ s=step(s,{type:'TICK',elapsed:1})
+ assert.equal(s.left,70)
+ const attempt=call(declare(s,0,1),'BEGIN')
+ assert('error'in apply(attempt,{type:'MOVE',move:hold}))
+ const explain=call(play(attempt,flip),'EXPLAIN')
+ const bonus=(g:GameState,i:number)=>step(g,{type:'BONUS',teamId:i})
+ const x=bonus(bonus(bonus(explain,1),0),1)
+ assert.deepEqual(x.teams.map(t=>t.score),[2,0,0,0,0])
+ assert.deepEqual(call(bonus(x,2),'FINISH').log[0].bonus,[0,2])
+ assert('error'in apply(call(call(s,'TIMEOUT'),'EXPLAIN'),{type:'BONUS',teamId:0}))
+})
+test('lesson starts at one move, keeps the board and every path is playable',()=>{
+ for(let seed=0;seed<5;seed++){
+  let board:Towers|undefined,last:import('./types').Problem|undefined
+  for(let roundNo=1;roundNo<=6;roundNo++){
+   const result:ReturnType<typeof generate>=generate({difficulty:'normal',mode:'priority',seed:seed*77+roundNo,board,last,roundNo})
+   assert(result)
+   if(board)assert.deepEqual(board,result.board)
+   if(roundNo===1)assert.equal(result.problem.minMoves,1)
+   board=result.problem.solution.reduce(move,result.board)
+   assert(match(board,result.problem,'priority')>=0)
+   last=result.problem
+  }
+ }
+})

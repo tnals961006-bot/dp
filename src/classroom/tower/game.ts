@@ -3,7 +3,8 @@ import {match,move} from './evaluate'
 export const colors=['#ff9189','#86c2ff','#77e5cb','#ffd061','#c29dff','#ffa0d0','#ffb479','#94dafa']
 export function team(id:number):Team{return {id,name:(id+1)+'모둠',size:5,color:colors[id],nextRep:1,score:0}}
 export const defaults:Settings={teams:Array.from({length:5},(_,i)=>team(i)),difficulty:'normal',mode:'priority',think:120,undercut:30,challenge:90,points:5,rounds:7,values:false}
-export const preset={difficulty:'full' as const,think:300,undercut:120,challenge:120,points:7,rounds:0,mode:'priority' as const}
+export const lesson:Settings={...defaults,lesson:true,think:90,undercut:15,challenge:60,points:0,rounds:6}
+export const preset={lesson:false,difficulty:'full' as const,think:300,undercut:120,challenge:120,points:7,rounds:0,mode:'priority' as const}
 function round(start:Towers,p:Problem,no:number):Round{
   return {...p,start,no,declarations:[],moves:[],delta:0,reason:''}
 }
@@ -26,14 +27,15 @@ export function apply(s:GameState,a:Action):{state:GameState}|{error:string}{
   }
   switch(a.type){
     case 'START':
-      return ok({phase:'reveal',settings:a.settings,teams:a.settings.teams.map(t=>({...t,score:0,nextRep:1})),log:[],board:a.board,round:round(a.board,a.problem,1),left:0,paused:false})
-    case 'REVEAL':return p==='reveal'?ok({phase:'think',left:cfg.think}):err()
+      return ok({phase:'reveal',plan:0,settings:a.settings,teams:a.settings.teams.map(t=>({...t,score:0,nextRep:1})),log:[],board:a.board,round:round(a.board,a.problem,1),left:0,paused:false})
+    case 'REVEAL':return p==='reveal'?ok({phase:'think',left:cfg.think,plan:cfg.lesson?20:0}):err()
     case 'PAUSE':return timed(s)?ok({paused:!s.paused}):err()
     case 'MORE':return timed(s)?ok({left:s.left+30}):err()
     case 'TICK':
       if(!timed(s)||s.paused||!Number.isSafeInteger(a.elapsed)||a.elapsed<=0)return err()
-      return a.elapsed>=s.left?apply(s,{type:'TIMEOUT'}):ok({left:s.left-a.elapsed})
+      return a.elapsed>=s.left?apply(s,{type:'TIMEOUT'}):ok({left:s.left-a.elapsed,plan:Math.max(0,(s.plan??0)-a.elapsed)})
     case 'DECLARE':{
+      if((s.plan??0)>0)return err('모두의 작전 시간이 끝나면 선언하세요.')
       if(!['think','undercut'].includes(p)||s.left<=0||s.paused||!s.teams.some(t=>t.id===a.teamId))return err()
       if(r.declarations.some(d=>d.teamId===a.teamId))return err('모둠당 한 번만 선언할 수 있어요.')
       if(!Number.isInteger(a.moves)||a.moves<1||a.moves>9||current&&a.moves>=current.moves)return err('현재 선언보다 작은 횟수를 선택하세요.')
@@ -46,7 +48,13 @@ export function apply(s:GameState,a:Action):{state:GameState}|{error:string}{
       if(!current||p!=='ready')return err()
       const t=s.teams.find(x=>x.id===current.teamId)!
       return ok({phase:'challenge',paused:false,left:cfg.challenge,round:{...r,rep:t.nextRep},teams:s.teams.map(x=>x===t?{...x,nextRep:x.nextRep%x.size+1}:x)})
+    case 'BONUS':{
+      if(!cfg.lesson||p!=='explain'||r.result==='void'||!s.teams.some(t=>t.id===a.teamId))return err()
+      const ids=r.bonus??[],remove=ids.includes(a.teamId)
+      return ok({round:{...r,bonus:remove?ids.filter(i=>i!==a.teamId):[...ids,a.teamId]},teams:adjust(s.teams,a.teamId,remove?-1:1)})
+    }
     case 'MOVE':{
+      if(cfg.lesson&&a.move.count===1&&a.move.from===a.move.to)return err('한 블록은 다른 탑으로 옮겨야 해요.')
       if(s.paused||p!=='practice'&&(p!=='challenge'||!current||r.moves.length>=current.moves))return err()
       let board:Towers
       try{board=move(s.board,a.move)}catch{return err('잘못된 이동이에요.')}
@@ -80,7 +88,7 @@ export function apply(s:GameState,a:Action):{state:GameState}|{error:string}{
     case 'NEXT_ROUND':
       if(p!=='explain'||ended(s))return err()
       const board=a.board??s.board
-      return ok({board,log:[...s.log,r],round:round(board,a.problem,r.no+1),phase:'reveal',left:0,paused:false})
+      return ok({board,log:[...s.log,r],round:round(board,a.problem,r.no+1),phase:'reveal',plan:0,left:0,paused:false})
     case 'FINISH':return p==='explain'?ok({log:[...s.log,r],phase:'final'}):err()
   }
 }

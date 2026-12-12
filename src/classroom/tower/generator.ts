@@ -17,17 +17,30 @@ export function dealTowers(blocks:Block[],rng=Math.random):Towers{
   const a=shuffle(blocks.map(b=>b.id),rng),k=a.length/4
   return [a.slice(0,k),a.slice(k,2*k),a.slice(2*k,3*k),a.slice(3*k)]
 }
-export function pickProblem(b:Towers,d:Difficulty,mode:Mode,last?:Problem,rng=Math.random){
+export function pickProblem(b:Towers,d:Difficulty,mode:Mode,last?:Problem,rng=Math.random,roundNo=0){
   const r=levels[d]
   const pool=solve(b,mode,r.depth,rng).filter(p=>p.minMoves>=1&&p.height>=r.min&&p.height<=r.max&&p.target<=r.target&&!(last?.height===p.height&&last.target===p.target))
+  if(roundNo){
+    const roll=rng()
+    const goal=roundNo===1?1:roundNo===2?(roll<.35?1:2):
+      roundNo===3?(roll<.15?1:roll<.85?2:3):
+      roundNo===4?(roll<.65?2:3):roundNo===5?(roll<.4?2:3):(roll<.2?2:3)
+    // Prefer readable arithmetic early. Never sacrifice tower continuity to hit a quota.
+    const weight=(p:Problem)=>Math.abs(p.minMoves-goal)*10+(p.minMoves>goal?3:0)
+      +(roundNo<=2?Number(p.target>30)+Number(p.height>3):0)
+    const best=Math.min(...pool.map(weight))
+    const candidates=pool.filter(p=>weight(p)===best)
+    if(candidates.length)return candidates[Math.floor(rng()*candidates.length)]
+  }
   return pool.length?pool[Math.floor(rng()*pool.length)]:null
 }
-export type Query={seed:number;board?:Towers;difficulty:Difficulty;mode:Mode;last?:Problem}
-export function generate({seed,board,difficulty,mode,last}:Query){
+export type Query={seed:number;board?:Towers;difficulty:Difficulty;mode:Mode;roundNo?:number;last?:Problem}
+export function generate({seed,board,difficulty,mode,last,roundNo}:Query){
   const rng=seeded(seed)
-  for(let i=0;i<(board?1:10);i++){
+  for(let i=0;i<(board?1:roundNo===1?60:10);i++){
     const start=board??dealTowers(makeBlockSet(difficulty,rng),rng)
-    const problem=pickProblem(start,difficulty,mode,last,rng)
+    const problem=pickProblem(start,difficulty,mode,last,rng,roundNo)
+    if(roundNo===1&&!board&&problem?.minMoves!==1)continue
     if(problem)return {board:start,problem}
   }
   return null

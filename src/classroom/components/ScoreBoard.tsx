@@ -2,7 +2,7 @@ import {Shield} from 'lucide-react'
 import type {GameState} from '../tower/types'
 import {bid} from '../tower/game'
 export function ScoreBoard({s,choose,id}:{s:GameState;choose:(i:number)=>void;id:number|null}){
- const current=bid(s.round),taking=['think','undercut'].includes(s.phase)
+ const current=bid(s.round),taking=!s.plan&&['think','undercut'].includes(s.phase)
  return <div className="scores">{s.teams.map((t,i)=>{
    const offer=s.round.declarations.find(x=>x.teamId===i)
    const selected=id===i||current?.teamId===i&&id===null

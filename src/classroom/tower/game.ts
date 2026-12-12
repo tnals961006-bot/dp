@@ -31,17 +31,17 @@ export function apply(s:GameState,a:Action):{state:GameState}|{error:string}{
     case 'PAUSE':return timed(s)?ok({paused:!s.paused}):err()
     case 'MORE':return timed(s)?ok({left:s.left+30}):err()
     case 'TICK':
-      if(!timed(s)||s.paused||a.elapsed<=0)return err()
+      if(!timed(s)||s.paused||!Number.isSafeInteger(a.elapsed)||a.elapsed<=0)return err()
       return a.elapsed>=s.left?apply(s,{type:'TIMEOUT'}):ok({left:s.left-a.elapsed})
     case 'DECLARE':{
-      if(!['think','undercut'].includes(p)||s.paused||!s.teams.some(t=>t.id===a.teamId))return err()
+      if(!['think','undercut'].includes(p)||s.left<=0||s.paused||!s.teams.some(t=>t.id===a.teamId))return err()
       if(r.declarations.some(d=>d.teamId===a.teamId))return err('모둠당 한 번만 선언할 수 있어요.')
       if(!Number.isInteger(a.moves)||a.moves<1||a.moves>9||current&&a.moves>=current.moves)return err('현재 선언보다 작은 횟수를 선택하세요.')
-      const declarations=[...r.declarations,{teamId:a.teamId,moves:a.moves,at:a.at}]
+      const declarations=[...r.declarations,{teamId:a.teamId,moves:a.moves,at:a.at,...(current?{}:{thinkLeft:s.left})}]
       return ok({round:{...r,declarations},phase:a.moves===1||declarations.length===s.teams.length?'ready':'undercut',left:current?s.left:cfg.undercut})
     }
     case 'CLOSE_DECLARE':
-      return p==='undercut'&&current?ok({phase:'ready',paused:false}):err()
+      return p==='undercut'&&!s.paused&&current?ok({phase:'ready',paused:false}):err()
     case 'BEGIN':
       if(!current||p!=='ready')return err()
       const t=s.teams.find(x=>x.id===current.teamId)!
@@ -60,15 +60,16 @@ export function apply(s:GameState,a:Action):{state:GameState}|{error:string}{
     case 'GIVE_UP':return p==='challenge'?judge('도전 포기','fail'):err()
     case 'TIMEOUT':
       if(s.paused)return err()
-      if(p==='think')return judge('선언 없음','void')
-      if(p==='undercut')return apply(s,{type:'CLOSE_DECLARE'})
-      return p==='challenge'?judge('시간 초과','fail'):err()
+      if(p==='think')return ok({...judge('선언 없음','void').state,left:0})
+      if(p==='undercut')return apply({...s,left:0},{type:'CLOSE_DECLARE'})
+      return p==='challenge'?ok({...judge('시간 초과','fail').state,left:0}):err()
     case 'VOID':return ['think','undercut','ready','challenge'].includes(p)?judge('교사 넘김','void'):err()
     case 'ADJUST_SCORE':return Number.isInteger(a.delta)&&s.teams.some(t=>t.id===a.teamId)?ok({teams:adjust(s.teams,a.teamId,a.delta)}):err()
     case 'TEACHER_UNDO':{
+      if(s.paused)return err()
       if((p==='ready'||p==='undercut')&&current){
         const ds=r.declarations.slice(0,-1)
-        return ok({phase:ds.length?'undercut':'think',left:ds.length?Math.max(1,s.left):cfg.think,round:{...r,declarations:ds}})
+        return ok({phase:ds.length?'undercut':'think',left:ds.length?Math.max(1,s.left):(current.thinkLeft??cfg.think),round:{...r,declarations:ds}})
       }
       if(!r.moves.length||!['practice','challenge','judge'].includes(p)||p==='judge'&&r.moves.length!==current?.moves)return err('취소할 이동이 없어요.')
       const moves=r.moves.slice(0,-1)

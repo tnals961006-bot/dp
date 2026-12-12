@@ -16,8 +16,8 @@ export function ResultScreen({s,review,again,score}:{s:GameState;review:(r:Round
   <div><h2>라운드 기록</h2><div className="records"><table><thead><tr>{['회','목표','선언 순서','도전 결과','점수','해설'].map(t=><th key={t}>{t}</th>)}</tr></thead>
    <tbody>{s.log.map(r=>{
      const d=bid(r),t=d?s.teams[d.teamId]:null
-     return <tr key={r.no}><td>{r.no}</td><td>{r.target} · {r.height}층</td><td>{r.declarations.map(b=>s.teams[b.teamId].name+' '+b.moves+'회').join(' → ')||'선언 없음'}</td><td style={{color:t?.color}}>{r.result==='void'?'무효':t?.name+' '+(r.result==='success'?'성공':'실패')}</td><td>{r.delta>0?'+':''}{r.delta}</td><td><button onClick={()=>review(r)}>풀이</button></td></tr>
+     return <tr key={r.no}><td>{r.no}</td><td>{r.target} · {r.height}층</td><td>{r.declarations.map(b=>s.teams[b.teamId].name+' '+b.moves+'회').join(' → ')||'선언 없음'}</td><td style={{color:t?.color}}>{r.result==='void'?'무효':t?.name+' '+(r.result==='success'?'성공':r.reason==='목표 불일치'?'실패':r.reason)}</td><td>{r.delta>0?'+':''}{r.delta}</td><td><button onClick={()=>review(r)}>복기</button></td></tr>
     })}</tbody></table></div></div></div>
-  <div className="bottomRow"><p>라운드별 점수는 판정 당시의 기록이에요. 최종 순위에는 교사가 조정한 점수도 반영돼요.</p><div className="fill"/><button onClick={score}>점수 확인</button><button className="gold" onClick={again}>연습으로</button></div>
+  <div className="bottomRow"><p>라운드별 점수는 판정 당시의 기록이에요. 최종 순위에는 교사가 조정한 점수도 반영돼요.</p><div className="fill"/><button onClick={score}>점수 수정</button><button className="gold" onClick={again}>연습으로</button></div>
  </div>
 }

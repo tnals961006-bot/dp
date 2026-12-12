@@ -8,8 +8,17 @@ export function SetupScreen({settings,accept,back,running}:{settings:Settings;ac
  const change=(i:number,p:Partial<Settings['teams'][number]>)=>update({teams:v.teams.map((t,j)=>j===i?{...t,...p}:t)})
  const clean=v.teams.map((t,i)=>({...t,name:t.name.trim()||team(i).name}))
  const valid=new Set(clean.map(t=>t.name)).size===clean.length&&(v.points||v.rounds)
+ function changeCount(n:number){
+  const teams=v.teams.slice(0,n)
+  while(teams.length<n){
+   const next=team(teams.length)
+   next.color=colors.find(c=>!teams.some(x=>x.color===c))??next.color
+   teams.push(next)
+  }
+  update({teams})
+ }
  function row(key:keyof Settings,label:string,options:(string|number|boolean)[],labels?:string[]){
-  return <div className="opts"><span>{label}</span>{options.map((x,i)=><button key={i} className={(key==='teams'?v.teams.length:v[key])===x?'on':''} onClick={()=>key==='teams'?update({teams:Array.from({length:Number(x)},(_,j)=>v.teams[j]??team(j))}):update({[key]:x})}>{labels?.[i]??String(x)}</button>)}</div>
+  return <div className="opts"><span>{label}</span>{options.map((x,i)=><button key={i} aria-pressed={(key==='teams'?v.teams.length:v[key])===x} className={(key==='teams'?v.teams.length:v[key])===x?'on':''} onClick={()=>key==='teams'?changeCount(Number(x)):update({[key]:x})}>{labels?.[i]??String(x)}</button>)}</div>
  }
  return <div className="setup">
    <div className="setupTop"><h2>게임 설정</h2><div className="fill"/><ScaleControl/><button onClick={()=>set({...defaults,teams:v.teams})}>교실 기본값</button><button onClick={()=>update(preset)}>방송 규칙으로 맞추기</button></div>

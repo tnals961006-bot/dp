@@ -128,3 +128,49 @@ test('4 moves in full mode must be replayable and absent at all shorter depths',
    if(p.minMoves===4)assert(!short.has(p.target+'-'+p.height))
  }
 })
+
+import {feedback} from './evaluate'
+import {replay} from './replay'
+test('correcting the first bid returns the exact remaining think time including extensions',()=>{
+  let s=step(init(),{type:'TICK',elapsed:93})
+  s=step(s,{type:'MORE'})
+  const first=declare(s,0,4)
+  const second=declare(step(first,{type:'TICK',elapsed:12}),1,2)
+  const back=call(second,'TEACHER_UNDO')
+  assert.equal(back.left,18)
+  const restored=call(back,'TEACHER_UNDO')
+  assert.equal(restored.left,57)
+  assert.equal(call(declare(restored,0,1),'TEACHER_UNDO').left,57)
+  assert.equal(call(call(first,'TIMEOUT'),'TEACHER_UNDO').left,57)
+  const previous={...first,round:{...first.round,declarations:[{teamId:0,moves:4,at:0}]}}
+  assert.equal(call(previous,'TEACHER_UNDO').left,defaults.think)
+})
+test('linear equations show required parentheses at every intermediate step',()=>{
+  assert.deepEqual(steps(['7','+3','×5'],'linear'),['(7 +3) ×5','10 ×5','50'])
+  assert.deepEqual(steps(['2','−7','×3','+5','×2'],'linear'),['((2 −7) ×3 +5) ×2','(-5 ×3 +5) ×2','(-15 +5) ×2','-10 ×2','-20'])
+  assert.equal(steps(['7','+3','×5'],'priority')[0],'7 +3 ×5')
+})
+test('student replay shows a lost intermediate match, and never changes score or board',()=>{
+  const s=play(play(call(call(declare(init(),0,2),'CLOSE_DECLARE'),'BEGIN'),flip),flip)
+  const copy=JSON.stringify(s)
+  assert.equal(s.round.result,'fail')
+  assert.deepEqual(replay(s.round,'priority',true).hits,[-1,0,-1])
+  assert.deepEqual(replay(s.round,'priority',false).hits,[-1,0])
+  assert.equal(JSON.stringify(s),copy)
+  assert.equal(replay(call(init(),'TIMEOUT').round,'priority',true).boards.length,1)
+})
+test('reason for missing a target is specific to the actual towers',()=>{
+  const f=(c:string[])=>feedback([c,[],[],[]],{height:3,target:13},'priority')
+  assert.match(f(['5','×2','+3']),/= 13/)
+  assert.match(f(['5','×2','+3','+2','−2']),/5층/)
+  assert.match(f(['5','×2','+2']),/12/)
+  assert.match(f(['+3','×2','5']),/기호/)
+  assert.match(f(['5','×2','7']),/두 개/)
+  assert.match(f(['5']),/3층인 탑이 없어요/)
+})
+test('paused undercut cannot be closed or undone and invalid elapsed values are rejected',()=>{
+  const paused=step(declare(init(),0,2),{type:'PAUSE'})
+  assert('error' in apply(paused,{type:'CLOSE_DECLARE'}))
+  assert('error' in apply(paused,{type:'TEACHER_UNDO'}))
+  for(const elapsed of [0,-1,NaN,Infinity,0.1])assert('error' in apply(init(),{type:'TICK',elapsed}))
+})

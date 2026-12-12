@@ -72,7 +72,7 @@ export function ResultSequence({
   return (
     <div className="absolute inset-0 z-30" role="status" aria-live="polite">
       {/* 어둡게 누르고 이긴 쪽에만 조명 */}
-      <div aria-hidden="true" className="absolute inset-0 bg-[#0B090A]/75" />
+      <div aria-hidden="true" className="absolute inset-0 bg-[#080b12]/95 backdrop-blur-sm" />
       <div
         aria-hidden="true"
         className="absolute top-0 transition-opacity duration-700"

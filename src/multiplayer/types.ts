@@ -61,6 +61,7 @@ export interface PrivatePlayerState {
 export interface PublicRoomState {
   revision?: number;
   simultaneous?: boolean;
+  exitRequest?: { by: PlayerRole; id: string } | null;
   momentJson?: string | null;
   seriesViewJson?: string;
   sessionId?: number;

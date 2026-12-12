@@ -4,9 +4,9 @@ import {
   AlertCircle,
   CheckCircle2,
   Crown,
-  LogOut,
+  BookOpen,
   Send,
-  Smartphone,
+
   Tv,
   X,
 } from 'lucide-react';
@@ -23,7 +23,10 @@ import { HoldToPeekBox } from '../common/HoldToPeekBox';
 import { safeParse } from '../../multiplayer/engine';
 import { canReturnToLobby } from '../../multiplayer/protocol';
 import { isMultiplayerReady } from '../../multiplayer/engines';
-import { GameEmblem } from '../common/GameEmblem';
+import { GameArt } from '../common/GameArt';
+import { RuleModal } from '../common/RuleModal';
+import { RoomMenu } from './RoomMenu';
+import { QUICK_RULES } from '../../games/quickRules';
 import { EnginePhone } from '../../multiplayer/views';
 import { CountdownOverlay, useCountdownOnStart } from './arena/Countdown';
 import { showingLastMove, type SeriesPrivateView, type SeriesPublicView } from '../../multiplayer/seriesEngine';
@@ -77,6 +80,11 @@ export function PhoneRoomView({ role, roomSync, sound }: PhoneRoomViewProps) {
     prevCanActRef.current = canActNow;
   }, [privateState?.canAct, publicState?.round, publicState?.stage]);
 
+  const [rules, setRules] = useState(false);
+  useEffect(() => {
+    setRules(false);
+    window.scrollTo(0, 0);
+  }, [publicState?.sessionId, publicState?.stage, series?.phase]);
   const isP1 = role === 'p1';
   const accent = isP1 ? '#D4A84B' : '#5DA2E8';
   const textHex = isP1 ? '#D9BE7E' : '#9DC2E8';
@@ -149,19 +157,19 @@ export function PhoneRoomView({ role, roomSync, sound }: PhoneRoomViewProps) {
               <p className="truncate font-kr-display text-lg font-black text-[#F6EEDC]">{publicState?.names[role] ?? presence[role]?.name ?? (isP1 ? '플레이어 1' : '플레이어 2')}</p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              void roomSync.leaveRoom();
-            }}
-            className="inline-flex h-9 shrink-0 items-center gap-1 border border-white/10 px-2.5 text-xs text-[#CFC6B4] hover:border-[#D13838] hover:text-[#FCA5A5]"
-          >
-            <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            나가기
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            {selectedGameDef && (!series || series.phase === 'in-game') && (
+              <button type="button" onClick={() => setRules(true)} className="flex h-11 items-center gap-1 border border-white/15 px-3 text-sm text-[#f0d289]">
+                <BookOpen size={16}/>규칙
+              </button>
+            )}
+            <RoomMenu sync={roomSync} role={role}/>
+          </div>
         </div>
       </div>
 
+      <RuleModal key={selectedGameDef?.id} remote inFinals={!!series} game={selectedGameDef}
+        open={rules && !publicState?.exitRequest} onClose={() => setRules(false)}/>
       {/* Auto-Switched Content driven strictly by publicState.stage */}
       {!publicState || (publicState.phase === 'engine' && !enginePrivate) || (series && !mine) ? (
         <div className="flex flex-1 items-center justify-center border border-[#283044] bg-[#141824] p-8 text-center text-sm text-[#8B93A7]">
@@ -182,7 +190,8 @@ export function PhoneRoomView({ role, roomSync, sound }: PhoneRoomViewProps) {
               {selectedGameDef?.title ?? '어떤 게임을 할까요?'}
             </h2>
             <p className="mt-1 text-sm leading-relaxed text-[#CFC6B4] break-keep">
-              {isReady ? '상대가 준비하면 바로 시작해요.' : '게임을 고르고 두 사람 모두 준비를 누르면 시작해요.'}
+              {isReady ? '상대가 준비하면 바로 시작해요.' : selectedGameDef
+                ? QUICK_RULES[selectedGameDef.id].first : '종목을 고른 뒤 두 사람 모두 준비를 누르세요.'}
             </p>
           </div>
           <button type="button" data-testid="open-series" disabled={!presence[opponent]?.connected || !presence.display?.connected}
@@ -201,7 +210,7 @@ export function PhoneRoomView({ role, roomSync, sound }: PhoneRoomViewProps) {
                   key={game.id}
                   type="button"
                   aria-pressed={selected}
-                  className="flex min-h-[68px] items-center gap-2 border border-white/15 bg-[#171411] px-2 py-2 text-left text-[#E9DFCC]"
+                  className="flex min-h-[68px] items-center gap-2 border border-white/15 bg-gradient-to-tr from-[#121a28] to-[#192639] px-2 py-2 text-left text-[#E9DFCC]"
                   style={selected ? { borderColor: textHex, color: textHex, background: `${textHex}18` } : undefined}
                   onClick={() => {
                     if (selected) return;
@@ -209,7 +218,7 @@ export function PhoneRoomView({ role, roomSync, sound }: PhoneRoomViewProps) {
                     void roomSync.sendInput('SELECT_GAME', { gameId: game.id }, 0);
                   }}
                 >
-                  <GameEmblem gameId={game.id} className="h-8 w-8 shrink-0" />
+                  <span className="w-[37%] shrink-0"><GameArt id={game.id}/></span>
                   <span>
                     <span className="block text-sm font-bold break-keep">{game.title}</span>
                     <span className="text-xs opacity-75">{selected ? '선택됨' : game.duration}</span>
@@ -221,12 +230,12 @@ export function PhoneRoomView({ role, roomSync, sound }: PhoneRoomViewProps) {
           {selectedGameDef && <RoundGuide id={selectedGameDef.id} />}
           <button
             type="button"
-            disabled={!selectedGameDef}
+            disabled={!selectedGameDef || !presence.display?.connected}
             onClick={() => {
               void roomSync.sendInput('READY_TOGGLE', { ready: !isReady }, 0);
             }}
             aria-pressed={isReady}
-            className="flex min-h-[60px] w-full items-center justify-center gap-2 border font-kr-display text-lg font-black transition-colors disabled:opacity-40"
+            className="sticky bottom-2 z-10 flex min-h-[56px] w-full items-center justify-center gap-2 border font-kr-display text-lg font-black transition-colors disabled:opacity-40"
             style={
               isReady
                 ? { borderColor: textHex, color: textHex, background: 'rgba(16,12,9,0.8)', boxShadow: `0 0 18px ${textHex}55` }
@@ -250,7 +259,7 @@ export function PhoneRoomView({ role, roomSync, sound }: PhoneRoomViewProps) {
             <p role="status" className="break-keep text-center text-sm text-[#EAD29A]">{publicState.statusBanner}</p>
           )}
           {lastMove && <p role="status" className="text-center text-sm text-[#F5DC93]">경기 종료 · 잠시 후 결과를 공개합니다.</p>}
-          <div inert={roomSync.paused || lastMove} className={roomSync.paused ? 'opacity-40' : 'contents'}>
+          <div inert={roomSync.paused || lastMove || counting} className={roomSync.paused ? 'opacity-40' : 'contents'}>
             <EnginePhone
               key={publicState.sessionId}
               gameId={publicState.selectedGame}

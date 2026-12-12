@@ -261,3 +261,44 @@ test('season recording keeps profiles off both phones and handles same-name oppo
   assert.deepEqual(entry.earned,{p1:5,p2:0});
   assert.doesNotMatch([...data.values()][0],/moment|summary|bans|picks|secretData/);
 });
+
+test('대기실 복귀는 요청한 쪽이 스스로 승인할 수 없으며, 거절과 재요청을 구분한다', () => {
+  const ask = { type: 'ASK_EXIT' };
+  const answer = (id: string, accept = true) => ({ type: 'ANSWER_EXIT', id, accept });
+  for (const base of [
+    startEngineGame(fresh('gradation'))!,
+    play(fresh(), 'p2', act('OPEN')),
+    ready('formula-light', 'gradation'),
+    play(ready('formula-light', 'gradation'), 'p2', act('START_SET')),
+  ]) {
+    let h = play(base, 'p1', ask);
+    const request = h.publicSnapshot.exitRequest!;
+    assert.equal(request.by, 'p1');
+    rejected(h, answer(request.id));
+    const before = h.secretData;
+    h = play(h, 'p2', answer(request.id, false));
+    assert.equal(h.publicSnapshot.exitRequest, null);
+    assert.deepEqual(h.secretData, before);
+    h = play(h, 'p1', ask);
+    assert.equal(validatePlayerInput('p2', input(h, answer(request.id)), h).status, 'duplicate');
+    h = play(h, 'p2', answer(h.publicSnapshot.exitRequest!.id));
+    assert.equal(h.stage, 'lobby');
+    assert.equal(h.selectedGame, null);
+    assert.ok(!h.seriesJson && !h.publicSnapshot.exitRequest && !h.privateSnapshots.p1.gameViewJson);
+    assert.deepEqual(h.publicSnapshot.pieces, base.publicSnapshot.pieces);
+    assert.notEqual(h.publicSnapshot.sessionId, base.publicSnapshot.sessionId);
+  }
+});
+
+test('경기 중단 요청은 이미 끝난 경기나 다음 경기로 넘어가지 않는다', () => {
+  let h = startEngineGame(fresh('formula-light'))!;
+  h = play(h, 'p1', { type: 'SECRET', equation: '100-25=75' });
+  h = play(h, 'p2', { type: 'SECRET', equation: '2^3+1=3×3' });
+  h = play(h, 'p1', { type: 'ASK_EXIT' });
+  const id = h.publicSnapshot.exitRequest!.id;
+  h = play(h, 'p1', { type: 'GUESS', guess: '2^3+1=3×3' });
+  h = play(h, 'p2', { type: 'GUESS', guess: '2×3=6=1+5' });
+  assert.equal(h.publicSnapshot.exitRequest, null);
+  assert.equal(h.publicSnapshot.pieces.p1, 1);
+  assert.equal(validatePlayerInput('p2', input(h, { type: 'ANSWER_EXIT', id, accept: true }), h).status, 'duplicate');
+});

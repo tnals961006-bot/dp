@@ -1,4 +1,4 @@
-import { Suspense, useState } from 'react';
+import { Suspense, useRef } from 'react';
 import { HelpCircle, Home, Trophy, Volume2, VolumeX } from 'lucide-react';
 import type {
   GameDefinition,
@@ -40,20 +40,10 @@ export function GameShell({
   onGameEnd,
   onRequestCurtain,
 }: GameShellProps) {
-  const [confirmingExit, setConfirmingExit] = useState(false);
+  const exitDialog = useRef<HTMLDialogElement>(null);
   // 패스 앤 플레이 중 화면이 꺼져 흐름이 끊기지 않도록 화면 켜짐 유지
   useWakeLock(true);
   const ActiveGameComponent = game.component;
-
-  const handleLobbyClick = () => {
-    sound.playClick();
-    if (tournament?.active && tournament.championId === null && !confirmingExit) {
-      setConfirmingExit(true);
-      return;
-    }
-    setConfirmingExit(false);
-    onExitLobby();
-  };
 
   return (
     <div className="flex min-h-dvh flex-col text-[#F6EEDC]">
@@ -62,7 +52,7 @@ export function GameShell({
         <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           {/* Left: Game Identity */}
           <div className="flex min-w-0 items-center gap-3">
-            <GameEmblem gameId={game.id} className="h-10 w-10 shrink-0" />
+            <GameEmblem gameId={game.id} className="h-10 w-10 shrink-0 max-[360px]:hidden" />
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h1 className="font-kr-display truncate text-base font-bold text-[#F6EEDC] sm:text-lg">
@@ -110,42 +100,20 @@ export function GameShell({
                 sound.playClick();
                 onOpenRules();
               }}
-              className="inline-flex h-10 items-center gap-1.5 border border-[#2C344A] bg-[#10131D] px-2.5 text-xs font-semibold text-[#F3F4F6] transition-colors hover:border-[#D4A84B] hover:text-[#EAC46D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A84B] sm:px-3.5 sm:text-sm whitespace-nowrap shrink-0"
+              className="inline-flex h-10 items-center justify-center max-[430px]:w-10 gap-1.5 border border-[#2C344A] bg-[#10131D] px-2.5 text-xs font-semibold text-[#F3F4F6] transition-colors hover:border-[#D4A84B] hover:text-[#EAC46D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A84B] sm:px-3.5 sm:text-sm whitespace-nowrap shrink-0"
             >
               <HelpCircle className="h-4 w-4 shrink-0 text-[#D4A84B]" aria-hidden="true" />
-              <span>규칙</span>
+              <span className="max-[430px]:sr-only">규칙</span>
             </button>
 
-            {confirmingExit ? (
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={handleLobbyClick}
-                  className="inline-flex h-10 items-center gap-1 bg-[#D13838] px-2.5 text-xs font-bold text-white transition-colors hover:brightness-110 sm:px-3 whitespace-nowrap shrink-0"
-                >
-                  결승 중단
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    sound.playClick();
-                    setConfirmingExit(false);
-                  }}
-                  className="inline-flex h-10 items-center border border-[#2C344A] bg-[#10131D] px-2.5 text-xs text-[#B4BCCF] hover:text-[#F3F4F6] whitespace-nowrap shrink-0"
-                >
-                  취소
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={handleLobbyClick}
-                className="inline-flex h-10 items-center gap-1.5 border border-[#2C344A] bg-[#10131D] px-2.5 text-xs font-semibold text-[#F3F4F6] transition-colors hover:border-[#D4A84B] hover:text-[#EAC46D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A84B] sm:px-3.5 sm:text-sm whitespace-nowrap shrink-0"
-              >
-                <Home className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>로비로</span>
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => { sound.playClick(); exitDialog.current?.showModal(); }}
+              className="inline-flex h-10 items-center justify-center max-[430px]:w-10 gap-1.5 border border-[#2C344A] bg-[#10131D] px-2.5 text-xs font-semibold text-[#F3F4F6] transition-colors hover:border-[#D4A84B] hover:text-[#EAC46D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A84B] sm:px-3.5 sm:text-sm whitespace-nowrap shrink-0"
+            >
+              <Home className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="max-[430px]:sr-only">로비로</span>
+            </button>
           </div>
         </div>
 
@@ -156,7 +124,7 @@ export function GameShell({
               <div className="flex items-center gap-2">
                 <Trophy className="h-3.5 w-3.5 shrink-0 text-[#D4A84B]" aria-hidden="true" />
                 <span className="font-semibold text-[#D4A84B]">
-                  결승전 {tournament.currentRoundIndex + 1} / {tournament.selectedGames.length}차전
+                  결승전 {tournament.currentRoundIndex + 1}세트
                 </span>
                 <span aria-hidden="true" className="text-[#4A5268]">
                   ·
@@ -186,11 +154,11 @@ export function GameShell({
 
               <div className="flex items-center gap-3 font-sans tabular-nums">
                 <span className="text-[#D4A84B]">
-                  ● {players.player1.name} <b className="font-display">{tournament.wins.player1}</b>
+                  ● <span className="inline-block max-w-[24vw] truncate align-bottom">{players.player1.name}</span> <b className="font-display">{tournament.wins.player1}</b>
                 </span>
                 <span className="text-[#6B7280]">:</span>
                 <span className="text-[#93B5D6]">
-                  <b className="font-display">{tournament.wins.player2}</b> ◆ {players.player2.name}
+                  <b className="font-display">{tournament.wins.player2}</b> ◆ <span className="inline-block max-w-[24vw] truncate align-bottom">{players.player2.name}</span>
                 </span>
                 <span className="hidden sm:inline-flex">
                   <PieceBadge count={3} variant="gold" size="sm" showSign />
@@ -200,6 +168,13 @@ export function GameShell({
           </div>
         )}
       </header>
+
+      <dialog ref={exitDialog} className="draft-room" aria-labelledby="exit-game-title">
+        <h2 id="exit-game-title">{tournament ? '결승전을 중단할까요?' : '이번 판을 중단할까요?'}</h2>
+        <p>{tournament ? '진행 중인 결승전은 이어 할 수 없어요.' : '로비로 돌아가면 이번 판은 이어 할 수 없어요.'} 이미 얻은 피스는 유지됩니다.</p>
+        <button className="club-cta" onClick={() => exitDialog.current?.close()}>계속 경기하기</button>
+        <button className="draft-alt" onClick={() => { exitDialog.current?.close(); onExitLobby(); }}>중단하고 로비로</button>
+      </dialog>
 
       {/* Main Playable Module Area */}
       <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 py-5 sm:px-6 sm:py-6">
@@ -215,6 +190,7 @@ export function GameShell({
           <ActiveGameComponent
             key={`${game.id}-${gameInstanceKey}`}
             game={game}
+            inFinals={!!tournament?.active}
             players={players}
             sound={sound}
             onGameEnd={onGameEnd}

@@ -1,7 +1,7 @@
 import type { MultiplayerGameEngine } from '../../../multiplayer/engine';
 import { otherRole, pendingTurn } from '../../../multiplayer/engine';
 import type { PlayerRole } from '../../../multiplayer/types';
-import { TOTAL_ROUNDS, TUBE_SPECS, validateArrangement } from '../logic';
+import { blackTubeChoices, blackTubeWinner, TOTAL_ROUNDS, TUBE_SPECS, validateArrangement } from '../logic';
 
 /** 그라데이션 실시간 멀티플레이 엔진 */
 
@@ -174,7 +174,7 @@ export const gradationEngine: MultiplayerGameEngine<GradState, GradAction> = {
         // 실제로 사용한 양 끝 검정 통의 숫자는 정규전이 끝나면 모두 공개되어 있다.
         const hider = s.nextHider ?? (rng() < 0.5 ? 'p1' : 'p2');
         const row = s.arrangements[hider]!;
-        const duel: BlackDuel = { hider, choices: [row[0], row[row.length - 1]] };
+        const duel: BlackDuel = { hider, choices: blackTubeChoices(row) };
         return { state: { ...s, phase: 'tie-decision', sd: { ...s.sd, duel } } };
       }
 
@@ -210,7 +210,7 @@ export const gradationEngine: MultiplayerGameEngine<GradState, GradAction> = {
             state: {
               ...s,
               phase: 'finished',
-              winner: guessed ? otherRole(hider) : hider,
+              winner: blackTubeWinner(hider, otherRole(hider), s.sd[hider]!, s.sd[otherRole(hider)]!),
               endReason: `검정 통 ${s.sd[hider]} · ${guessed ? '추리 성공' : '숨기기 성공'} (정규 ${s.scores.p1}:${s.scores.p2})`,
             },
           };

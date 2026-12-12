@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  blackTubeChoices, blackTubeWinner,
   MAX_TOTAL_SUM,
   TUBE_SPECS,
   createEmptyArrangement,
@@ -82,4 +83,14 @@ test('round turn order alternates odd=P1, even=P2 and judgment scores accurately
   assert.equal(determineMatchWinner({ player1: 4, player2: 2 }), 'player1');
   assert.equal(determineMatchWinner({ player1: 2, player2: 4 }), 'player2');
   assert.equal(determineMatchWinner({ player1: 3, player2: 3 }), null);
+});
+
+test('검정 통은 실제 양 끝 숫자만 사용하고 숨긴 사람과 무관하게 한 번에 판정한다', () => {
+  assert.deepEqual(blackTubeChoices([0, 1, 2, 2, 4, 5, 8]), [0, 8]);
+  for (const [hider, guesser] of [['player1', 'player2'], ['player2', 'player1']]) {
+    for (const hidden of [0, 8]) {
+      assert.equal(blackTubeWinner(hider, guesser, hidden, hidden), guesser);
+      assert.equal(blackTubeWinner(hider, guesser, hidden, 8 - hidden), hider);
+    }
+  }
 });

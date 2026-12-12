@@ -19,6 +19,7 @@ import { CountdownOverlay, useCountdownOnStart } from './arena/Countdown';
 import { ResultSequence, useResultOnFinish, type ResultPhase } from './arena/ResultSequence';
 import { celebrateOnce } from '../../multiplayer/seriesSeason';
 import { showingLastMove, type SeriesHostState, type SeriesPublicView } from '../../multiplayer/seriesEngine';
+import { MatchPreview } from './MatchPreview';
 import { SeriesDisplay, SeriesScoreHeader } from './SeriesViews';
 
 interface DisplayRoomViewProps {
@@ -80,8 +81,21 @@ export function DisplayRoomView({ roomSync, sound }: DisplayRoomViewProps) {
   const [resultPhase, setResultPhase] = useState<ResultPhase>('landed');
 
   useEffect(() => {
-    if (publicState?.stage !== 'lobby' || publicState.seriesViewJson) setPickerOpen(false);
-  }, [publicState?.stage, publicState?.seriesViewJson]);
+    if (publicState?.stage !== 'lobby' || publicState.seriesViewJson || !connected.p1 || !connected.p2) setPickerOpen(false);
+  }, [publicState?.stage, publicState?.seriesViewJson, connected.p1, connected.p2]);
+
+  const readyNow = publicState?.gamePublic?.ready as Partial<Record<Role, boolean>> | undefined;
+  const readyCount = Number(!!readyNow?.p1) + Number(!!readyNow?.p2);
+  const prevReadyCount = useRef(readyCount);
+  const prevGame = useRef(publicState?.selectedGame);
+  useEffect(() => {
+    if (publicState?.stage === 'lobby' && !series) {
+      if (publicState.selectedGame && publicState.selectedGame !== prevGame.current) sound.cardFlip();
+      else if (readyCount > prevReadyCount.current) sound.lockAction();
+    }
+    prevGame.current = publicState?.selectedGame;
+    prevReadyCount.current = readyCount;
+  }, [publicState?.selectedGame, publicState?.stage, readyCount, sound, series]);
 
   if (!roomCode || !publicState) {
     return (
@@ -239,12 +253,15 @@ export function DisplayRoomView({ roomSync, sound }: DisplayRoomViewProps) {
           </div>
         </div>
 
+        {bothIn ? !pickerOpen && (
+          <MatchPreview game={selectedGameDef} names={publicState.names} pieces={publicState.pieces} ready={readyMap}/>
+        ) : <>
         {/* 왼쪽: QR 카드 */}
         <ChamferBox
           border="linear-gradient(160deg,#F5DC93,#8A6421)"
           bg="rgba(18,15,13,0.85)"
           className="absolute transition-opacity duration-500"
-          style={{ left: u(5), top: u(17), width: u(22), height: u(29), opacity: bothIn ? 0.4 : 1 }}
+          style={{ left: u(5), top: u(17), width: u(22), height: u(29) }}
           innerClassName="flex flex-col items-center justify-between"
           innerStyle={{ padding: `${u(1.3)} ${u(1.2)}` }}
         >
@@ -271,6 +288,8 @@ export function DisplayRoomView({ roomSync, sound }: DisplayRoomViewProps) {
           {playerCard('p1')}
           {playerCard('p2')}
         </div>
+
+        </>}
 
         {/* 게임 고르기 (두 명 입장 후) */}
         {pickerOpen && (
@@ -326,7 +345,8 @@ export function DisplayRoomView({ roomSync, sound }: DisplayRoomViewProps) {
             <p className="text-[#F2ECE1]" style={{ fontSize: u(1.35) }}>
               {bothIn
                 ? selectedGameDef
-                  ? `${selectedGameDef.title} · 두 사람 모두 폰에서 준비를 누르면 시작해요`
+                  ? readyCount ? `${publicState.names[readyMap.p1 ? 'p2' : 'p1']} 님이 폰에서 준비를 누르면 시작합니다`
+                    : '두 사람 모두 폰에서 준비를 누르면 시작합니다'
                   : '폰에서 3판 2선승 결승전을 열거나 단판 종목을 골라 주세요'
                 : <>폰 카메라로 QR을 찍거나 {shortUrl} 에서 코드 <strong className="text-[#F5DC93]">{roomCode}</strong></>}
             </p>
@@ -349,7 +369,7 @@ export function DisplayRoomView({ roomSync, sound }: DisplayRoomViewProps) {
               className="hdp-chamfer font-kr-display font-bold text-[#1A1206] transition-transform hover:scale-[1.02]"
               style={{ height: u(4.2), padding: `0 ${u(4)}`, fontSize: u(1.9), background: 'linear-gradient(180deg,#FFF2C6,#D4A84B 60%,#A97B28)', boxShadow: `0 0 ${u(3)} rgba(212,168,75,0.55)` }}
             >
-              게임 고르러 가기 ▶
+              {selectedGameDef ? 'TV에서 종목 변경' : 'TV에서 종목 선택'}
             </button>
           ) : (
             <button

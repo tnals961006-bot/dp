@@ -61,6 +61,7 @@ export interface SoundEffects {
 }
 
 export interface GameModuleProps {
+  inFinals?: boolean;
   game: GameDefinition;
   players: PlayersMap;
   sound: SoundEffects;

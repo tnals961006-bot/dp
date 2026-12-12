@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import type { GameModuleProps, PlayerId } from '../types';
 import { getOpponentId } from '../../utils/tournament';
 import {
+  blackTubeChoices, blackTubeWinner,
   TOTAL_ROUNDS,
   TUBE_SPECS,
   determineMatchWinner,
@@ -44,7 +45,7 @@ export function GradationGame({
   const [history, setHistory] = useState<RoundRecord[]>([]);
 
   // Sudden death tie-breaker state
-  const [suddenDeathRound, setSuddenDeathRound] = useState<number>(1);
+  const [hider, setHider] = useState<PlayerId>('player1');
   const [suddenDeathP1Value, setSuddenDeathP1Value] = useState<number | null>(
     null
   );
@@ -124,14 +125,12 @@ export function GradationGame({
 
         const winnerId = judgeRound(p1Sub.value, p2Sub.value);
 
+        sound.lockAction();
         if (winnerId) {
-          sound.playPiece();
           setScores((prev) => ({
             ...prev,
             [winnerId]: prev[winnerId] + 1,
           }));
-        } else {
-          sound.playClick();
         }
 
         const record: RoundRecord = {
@@ -190,71 +189,45 @@ export function GradationGame({
   }, [onGameEnd, onRequestCurtain, players, round, scores, sound]);
 
   const handleStartSuddenDeath = useCallback(() => {
-    setSuddenDeathRound(1);
+    const role = Math.random() < 0.5 ? 'player1' : 'player2';
+    setHider(role);
     setSuddenDeathP1Value(null);
     setSuddenDeathP2Value(null);
-    setPhase('sudden-death-p1');
+    setPhase('sudden-death-hide');
     sound.playCurtain();
-    onRequestCurtain(
-      'player1',
-      `서든데스 1차전 — ${players.player1.name}의 비밀 숫자 선택`
-    );
-  }, [onRequestCurtain, players.player1.name, sound]);
+    onRequestCurtain(role, '양 끝 검정 통 중 하나를 골라 숨겨 주세요.');
+  }, [onRequestCurtain, sound]);
 
-  const handleSubmitSuddenDeath = useCallback(
-    (playerId: PlayerId, value: number) => {
-      if (playerId === 'player1') {
-        setSuddenDeathP1Value(value);
-        setPhase('sudden-death-p2');
-        sound.playCurtain();
-        onRequestCurtain(
-          'player2',
-          `서든데스 ${suddenDeathRound}차전 — ${players.player2.name}의 비밀 숫자 선택`
-        );
-        return;
-      }
-
-      setSuddenDeathP2Value(value);
-      sound.playPiece();
+  const handleSubmitSuddenDeath = (playerId: PlayerId, value: number) => {
+    const hiding = phase === 'sudden-death-hide';
+    const guesser = getOpponentId(hider);
+    if ((!hiding && phase !== 'sudden-death-guess') || playerId !== (hiding ? hider : guesser)
+        || !blackTubeChoices(arrangements[hider]).includes(value)) return;
+    const save = playerId === 'player1' ? setSuddenDeathP1Value : setSuddenDeathP2Value;
+    save(value);
+    sound.lockAction();
+    if (hiding) {
+      setPhase('sudden-death-guess');
+      onRequestCurtain(guesser, '상대가 어느 검정 통을 숨겼는지 맞혀 보세요.');
+    } else {
       setPhase('sudden-death-reveal');
-    },
-    [onRequestCurtain, players.player2.name, sound, suddenDeathRound]
-  );
-
-  const handleContinueSuddenDeath = useCallback(() => {
-    if (suddenDeathP1Value === null || suddenDeathP2Value === null) return;
-    const sdWinner = judgeRound(suddenDeathP1Value, suddenDeathP2Value);
-    if (sdWinner) {
-      setPhase('finished');
-      onGameEnd({
-        winnerId: sdWinner,
-        loserId: getOpponentId(sdWinner),
-        reason: `서든데스 승리 (${suddenDeathP1Value} vs ${suddenDeathP2Value}, 정규 ${scores.player1}:${scores.player2})`,
-      });
-      return;
     }
+  };
 
-    const nextSd = suddenDeathRound + 1;
-    setSuddenDeathRound(nextSd);
-    setSuddenDeathP1Value(null);
-    setSuddenDeathP2Value(null);
-    setPhase('sudden-death-p1');
-    sound.playCurtain();
-    onRequestCurtain(
-      'player1',
-      `서든데스 ${nextSd}차전 — ${players.player1.name}의 비밀 숫자 선택`
-    );
-  }, [
-    onGameEnd,
-    onRequestCurtain,
-    players.player1.name,
-    scores.player1,
-    scores.player2,
-    sound,
-    suddenDeathP1Value,
-    suddenDeathP2Value,
-    suddenDeathRound,
-  ]);
+  const hidden = hider === 'player1' ? suddenDeathP1Value : suddenDeathP2Value;
+  const guess = hider === 'player1' ? suddenDeathP2Value : suddenDeathP1Value;
+  const sdWinner = hidden === null || guess === null ? null
+    : blackTubeWinner(hider, getOpponentId(hider), hidden, guess);
+
+  const handleContinueSuddenDeath = () => {
+    if (!sdWinner || phase !== 'sudden-death-reveal') return;
+    setPhase('finished');
+    onGameEnd({
+      winnerId: sdWinner,
+      loserId: getOpponentId(sdWinner),
+      reason: `검정 통 ${hidden} · 예상 ${guess} · ${sdWinner === hider ? '숨기기 성공' : '추리 성공'} (정규 ${scores.player1} 대 ${scores.player2})`,
+    });
+  };
 
   const handleRematch = useCallback(() => {
     sound.playClick();
@@ -265,7 +238,6 @@ export function GradationGame({
     setFirstSubmission(null);
     setSecondSubmission(null);
     setHistory([]);
-    setSuddenDeathRound(1);
     setSuddenDeathP1Value(null);
     setSuddenDeathP2Value(null);
     setSetupResetKey((k) => k + 1);
@@ -309,7 +281,8 @@ export function GradationGame({
       firstSubmission={firstSubmission}
       secondSubmission={secondSubmission}
       history={history}
-      suddenDeathRound={suddenDeathRound}
+      hider={hider}
+      sdWinner={sdWinner}
       suddenDeathP1Value={suddenDeathP1Value}
       suddenDeathP2Value={suddenDeathP2Value}
       sound={sound}

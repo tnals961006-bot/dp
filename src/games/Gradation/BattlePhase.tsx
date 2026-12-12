@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ArrowRight,
   ChevronDown,
@@ -16,7 +16,8 @@ import { HoldToConfirmButton } from '../../components/common/HoldToConfirmButton
 import { HoldToPeekBox } from '../../components/common/HoldToPeekBox';
 import { fireConfetti } from '../../utils/confetti';
 import { vibrateTurnArrival } from '../../utils/haptics';
-import { DIGITS, TOTAL_ROUNDS, TUBE_SPECS } from './logic';
+import { getOpponentId } from '../../utils/tournament';
+import { blackTubeChoices, TOTAL_ROUNDS, TUBE_SPECS } from './logic';
 import type { GradationPhase, RoundRecord, SubmittedTube } from './types';
 import { ArenaDuelTube, TubeVisual } from './TubeVisual';
 
@@ -32,7 +33,8 @@ interface BattlePhaseProps {
   firstSubmission: SubmittedTube | null;
   secondSubmission: SubmittedTube | null;
   history: RoundRecord[];
-  suddenDeathRound: number;
+  hider: PlayerId;
+  sdWinner: PlayerId | null;
   suddenDeathP1Value: number | null;
   suddenDeathP2Value: number | null;
   sound: SoundEffects;
@@ -56,7 +58,8 @@ export function BattlePhase({
   firstSubmission,
   secondSubmission,
   history,
-  suddenDeathRound,
+  hider,
+  sdWinner,
   suddenDeathP1Value,
   suddenDeathP2Value,
   sound,
@@ -69,22 +72,20 @@ export function BattlePhase({
 }: BattlePhaseProps) {
   const [selectedSlot, setSelectedSlot] = useState<number | null>(null);
   const [selectedSdValue, setSelectedSdValue] = useState<number | null>(null);
-  const [historyOpen, setHistoryOpen] = useState<boolean>(true);
+  const [historyOpen, setHistoryOpen] = useState<boolean>(false);
 
   // 3-2-1 CountdownRing -> 3D flip reveal state
-  const [countdownActive, setCountdownActive] = useState<boolean>(false);
-  const [flipped, setFlipped] = useState<boolean>(false);
-  const lastRevealKeyRef = useRef<string | null>(null);
-
+  const [revealedKey, setRevealedKey] = useState<string | null>(null);
+  const hiding = phase === 'sudden-death-hide';
   const activePlayerId: PlayerId | null =
     phase === 'turn-first'
       ? firstMover
       : phase === 'turn-second'
         ? secondMover
-        : phase === 'sudden-death-p1'
-          ? 'player1'
-          : phase === 'sudden-death-p2'
-            ? 'player2'
+        : hiding
+          ? hider
+          : phase === 'sudden-death-guess'
+            ? getOpponentId(hider)
             : null;
 
   useEffect(() => {
@@ -93,25 +94,19 @@ export function BattlePhase({
     if (activePlayerId) {
       vibrateTurnArrival();
     }
-  }, [phase, round, suddenDeathRound, activePlayerId]);
+  }, [phase, round, activePlayerId]);
 
   const revealKey =
     phase === 'round-reveal'
       ? `round-${round}`
       : phase === 'sudden-death-reveal'
-        ? `sd-${suddenDeathRound}`
+        ? 'duel'
         : null;
-
-  useEffect(() => {
-    if (revealKey && lastRevealKeyRef.current !== revealKey) {
-      lastRevealKeyRef.current = revealKey;
-      setCountdownActive(true);
-      setFlipped(false);
-    } else if (!revealKey) {
-      setCountdownActive(false);
-      setFlipped(false);
-    }
-  }, [revealKey]);
+  // 판정은 이미 끝났어도 공개 전에는 전광판과 기록에 직전 점수만 그린다.
+  const countdownActive = revealKey !== null && revealKey !== revealedKey;
+  const flipped = !countdownActive;
+  const pending = countdownActive && phase === 'round-reveal';
+  const visibleHistory = pending ? history.slice(0, -1) : history;
 
   const p1Sub =
     firstSubmission?.playerId === 'player1'
@@ -131,31 +126,17 @@ export function BattlePhase({
       ? history[history.length - 1]
       : null;
 
-  const sdWinner: PlayerId | null =
-    suddenDeathP1Value !== null && suddenDeathP2Value !== null
-      ? suddenDeathP1Value > suddenDeathP2Value
-        ? 'player1'
-        : suddenDeathP2Value > suddenDeathP1Value
-          ? 'player2'
-          : null
-      : null;
+  const shownScore = (id: PlayerId) =>
+    scores[id] - (pending && latestRecord?.winnerId === id ? 1 : 0);
 
   const completeCountdownReveal = () => {
-    setCountdownActive(false);
-    setFlipped(true);
+    setRevealedKey(revealKey);
     sound.cardFlip();
     if (phase === 'round-reveal' && latestRecord?.winnerId) {
       const winnerRole = latestRecord.winnerId === 'player1' ? 'p1' : 'p2';
-      const isFinalMatch = round >= TOTAL_ROUNDS && scores.player1 !== scores.player2;
-      fireConfetti(winnerRole, isFinalMatch);
-      if (isFinalMatch) {
-        sound.gameVictory();
-      } else {
-        sound.roundWin();
-      }
-    } else if (phase === 'sudden-death-reveal' && sdWinner) {
-      fireConfetti(sdWinner === 'player1' ? 'p1' : 'p2', true);
-      sound.gameVictory();
+      // 마지막 라운드 승자와 종합 우승자가 다를 수 있다. 우승 연출은 결과창에서만 한다.
+      fireConfetti(winnerRole);
+      sound.roundWin();
     } else {
       sound.reveal();
     }
@@ -187,14 +168,14 @@ export function BattlePhase({
             data-testid="score-p1"
             className="font-display text-3xl font-bold text-[#F6EEDC] sm:text-4xl"
           >
-            <CountUpNumber value={scores.player1} />
+            <CountUpNumber value={shownScore('player1')} />
           </span>
         </BorderBeamCard>
 
         <div className="flex flex-col items-center justify-center border border-[#D4A84B]/25 bg-gradient-to-b from-[#171A24] to-[#0E1017] px-4 py-2.5 text-center shadow-[inset_0_1px_0_rgba(255,240,200,0.12)] sm:col-span-4 sm:py-3">
           <div className="hdp-gold-text font-display text-xs font-bold tracking-[0.22em]">
             {phase.startsWith('sudden-death')
-              ? `서든데스 ${suddenDeathRound}차전`
+              ? '검정 통 결투'
               : phase === 'tie-decision'
                 ? '최종 동점'
                 : `${round}라운드 / ${TOTAL_ROUNDS}`}
@@ -224,7 +205,7 @@ export function BattlePhase({
             data-testid="score-p2"
             className="font-display text-3xl font-bold text-[#F6EEDC] sm:text-4xl"
           >
-            <CountUpNumber value={scores.player2} />
+            <CountUpNumber value={shownScore('player2')} />
           </span>
           <div className="min-w-0 text-right">
             <div className="truncate font-kr-display text-sm font-black text-[#93B5D6] sm:text-base">
@@ -258,7 +239,7 @@ export function BattlePhase({
               aria-hidden="true"
             />
             <span>
-              이전 라운드 기록 ({history.length} / {TOTAL_ROUNDS})
+              이전 라운드 기록 ({visibleHistory.length} / {TOTAL_ROUNDS})
             </span>
           </span>
           {historyOpen ? (
@@ -273,7 +254,7 @@ export function BattlePhase({
 
         {historyOpen && (
           <div className="border-t border-white/10 px-4 py-2">
-            {history.length === 0 ? (
+            {visibleHistory.length === 0 ? (
               <p className="py-1 text-center text-xs text-[#7E7665]">
                 아직 완료된 라운드가 없습니다. 라운드가 끝나면 통 색상과 숫자가
                 이곳에 기록됩니다.
@@ -296,7 +277,7 @@ export function BattlePhase({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/[0.06]">
-                    {history.map((rec) => (
+                    {visibleHistory.map((rec) => (
                       <tr key={rec.round}>
                         <td className="py-1.5 pr-2 font-mono font-semibold tabular-nums text-[#CFC6B4]">
                           {rec.round}R{' '}
@@ -660,12 +641,11 @@ export function BattlePhase({
               7라운드 종료
             </p>
             <h3 className="mt-2 font-kr-display text-3xl font-black text-[#F6EEDC]">
-              최종 점수 <CountUpNumber value={scores.player1} /> :{' '}
-              <CountUpNumber value={scores.player2} /> 동점!
+              최종 점수 <CountUpNumber value={shownScore('player1')} /> :{' '}
+              <CountUpNumber value={shownScore('player2')} /> 동점!
             </h3>
             <p className="mt-2 max-w-md text-sm text-[#CFC6B4]">
-              7라운드 접전 끝에 승부가 가려지지 않았습니다. 단판 서든데스로 즉시
-              승자를 결정하거나, 처음부터 재대결을 진행할 수 있습니다.
+              추첨으로 정한 한 사람이 자기 검정 통 두 개 중 하나를 숨깁니다. 상대가 맞히면 상대가, 틀리면 숨긴 사람이 이깁니다.
             </p>
 
             <div className="mt-7 flex w-full max-w-md flex-col gap-3 sm:flex-row">
@@ -691,12 +671,12 @@ export function BattlePhase({
         )}
 
         {/* CASE 4: Sudden Death Secret Pick (P1 / P2) */}
-        {(phase === 'sudden-death-p1' || phase === 'sudden-death-p2') &&
+        {(hiding || phase === 'sudden-death-guess') &&
           activePlayerId && (
             <div className="flex flex-1 flex-col justify-between py-2">
               <div className="border border-[#C0392B]/60 bg-[#C0392B]/10 p-5 text-center">
                 <p className="font-display text-xs tracking-[0.22em] text-[#E56B5E]">
-                  서든데스 {suddenDeathRound}차전
+                  서든데스 · 검정 통 결투
                 </p>
                 <h3 className="mt-1.5 font-kr-display text-xl font-black text-[#F6EEDC]">
                   <span
@@ -708,16 +688,16 @@ export function BattlePhase({
                     {activePlayerId === 'player1' ? '●' : '◆'}{' '}
                     {players[activePlayerId].name}
                   </span>{' '}
-                  비밀 숫자 선택 (0~9)
+                  {hiding ? '숨길 통 선택' : '숨긴 통 추리'}
                 </h3>
                 <p className="mt-1 text-xs text-[#CFC6B4]">
-                  단판 심리전! 두 플레이어의 숫자를 동시에 공개해 더 높은 숫자가
-                  최종 승리합니다.
+                  {hiding ? '상대가 틀리면 이깁니다. 어떤 숫자를 숨길까요?'
+                    : `${players[hider].name} 님이 숨긴 숫자를 맞히면 승리합니다.`}
                 </p>
               </div>
 
-              <div className="mt-5 grid grid-cols-5 gap-2 sm:grid-cols-10">
-                {DIGITS.map((d) => {
+              <div className="mt-5 grid grid-cols-2 gap-3">
+                {blackTubeChoices(arrangements[hider]).map((d) => {
                   const isSelected = selectedSdValue === d;
                   return (
                     <button
@@ -753,7 +733,7 @@ export function BattlePhase({
                     }}
                   >
                     <span>
-                      {phase === 'sudden-death-p1'
+                      {hiding
                         ? '선택 확정 · 기기 넘기기'
                         : '선택 확정 · 최종 공개'}
                     </span>
@@ -796,7 +776,7 @@ export function BattlePhase({
                       playerName={players.player1.name}
                       playerSymbol="●"
                       playerAccent="#D4A84B"
-                      roleLabel="서든데스"
+                      roleLabel={hider === 'player1' ? '숨긴 통' : '예상한 통'}
                       colorHex="#111318"
                       colorLabel="검정"
                       isLightSurface={false}
@@ -814,7 +794,7 @@ export function BattlePhase({
                       playerName={players.player2.name}
                       playerSymbol="◆"
                       playerAccent="#93B5D6"
-                      roleLabel="서든데스"
+                      roleLabel={hider === 'player2' ? '숨긴 통' : '예상한 통'}
                       colorHex="#111318"
                       colorLabel="검정"
                       isLightSurface={false}
@@ -826,7 +806,7 @@ export function BattlePhase({
                   </div>
 
                   <div className="mt-6 w-full max-w-md border border-[#D4A84B]/30 bg-[#0A0C12] px-5 py-4 text-center">
-                    {sdWinner ? (
+                    {sdWinner && (
                       <p className="font-kr-display text-xl font-black text-[#F6EEDC]">
                         <span
                           style={{
@@ -837,11 +817,7 @@ export function BattlePhase({
                           {sdWinner === 'player1' ? '●' : '◆'}{' '}
                           {players[sdWinner].name}
                         </span>{' '}
-                        서든데스 최종 승리!
-                      </p>
-                    ) : (
-                      <p className="font-kr-display text-xl font-black text-[#E56B5E]">
-                        다시 동점! 서든데스 재진행
+                        {sdWinner === hider ? '숨기기 성공!' : '추리 성공!'}
                       </p>
                     )}
                   </div>
@@ -852,7 +828,7 @@ export function BattlePhase({
                     className="mt-5 inline-flex min-h-[56px] w-full max-w-sm items-center justify-center gap-2 bg-gradient-to-b from-[#EAC46D] to-[#C89B3C] px-8 py-3 text-base font-bold text-[#0B0D14] transition-all hover:brightness-105 whitespace-nowrap"
                   >
                     <span>
-                      {sdWinner ? '최종 우승 결과 보기' : '서든데스 다시 진행'}
+                      최종 우승 결과 보기
                     </span>
                     <ArrowRight
                       className="h-4 w-4 shrink-0"

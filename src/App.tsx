@@ -143,6 +143,7 @@ export default function App() {
   const handleStartTournament = useCallback(
     (selectedGames: GameId[]) => {
       ensureSanitizedNames();
+      sound.dramaticReveal();
       const nextTournament = createTournament(selectedGames);
       setTournament(nextTournament);
       setFinalsModalOpen(false);
@@ -151,7 +152,7 @@ export default function App() {
       setActiveGameId(nextTournament.selectedGames[0]);
       setGameInstanceKey((k) => k + 1);
     },
-    [ensureSanitizedNames]
+    [ensureSanitizedNames, sound]
   );
 
   const handleRequestCurtain = useCallback(
@@ -175,11 +176,12 @@ export default function App() {
     }
   }, [curtain.onConfirmed, sound]);
 
+  const settledKey = useRef<number | null>(null);
   const handleGameEnd = useCallback(
     (outcome: MatchOutcome) => {
-      if (!activeGameId) return;
+      if (!activeGameId || settledKey.current === gameInstanceKey) return;
+      settledKey.current = gameInstanceKey;
       const activeGame = getGameById(activeGameId);
-
 
       if (tournament?.active) {
         const step = recordTournamentMatchResult(tournament, outcome);
@@ -233,7 +235,7 @@ export default function App() {
         scoreSummary: outcome.scoreSummary,
       });
     },
-    [activeGameId, setPlayers, sound, tournament]
+    [activeGameId, gameInstanceKey, setPlayers, sound, tournament]
   );
 
   const handleNextTournamentRound = useCallback(() => {
@@ -261,22 +263,28 @@ export default function App() {
     setActiveGameId(null);
   }, [sound]);
 
+  useEffect(() => {
+    if (connectionMode === 'local') window.scrollTo(0, 0);
+  }, [activeGameId, gameInstanceKey, connectionMode]);
+
   const activeGame = activeGameId ? getGameById(activeGameId) : null;
 
   return (
     <>
       {activeGame ? (
-        <GameShell
-          game={activeGame}
-          gameInstanceKey={gameInstanceKey}
-          players={players}
-          sound={sound}
-          tournament={tournament}
-          onOpenRules={() => setRuleModalOpen(true)}
-          onExitLobby={handleReturnLobby}
-          onGameEnd={handleGameEnd}
-          onRequestCurtain={handleRequestCurtain}
-        />
+        <div inert={curtain.visible || ruleModalOpen || !!resultSnapshot}>
+          <GameShell
+            game={activeGame}
+            gameInstanceKey={gameInstanceKey}
+            players={players}
+            sound={sound}
+            tournament={tournament}
+            onOpenRules={() => setRuleModalOpen(true)}
+            onExitLobby={handleReturnLobby}
+            onGameEnd={handleGameEnd}
+            onRequestCurtain={handleRequestCurtain}
+          />
+        </div>
       ) : (
         <Lobby
           players={players}
@@ -292,15 +300,16 @@ export default function App() {
         />
       )}
 
-      <FinalsSetupModal
-        open={finalsModalOpen}
+      {finalsModalOpen && <FinalsSetupModal
+        players={players}
         sound={sound}
         onClose={() => setFinalsModalOpen(false)}
         onStartTournament={handleStartTournament}
-      />
+      />}
 
       <RuleModal
         open={ruleModalOpen}
+        inFinals={!!tournament}
         game={activeGame}
         onClose={() => {
           sound.playClick();
@@ -310,6 +319,7 @@ export default function App() {
 
       <GameResultModal
         result={resultSnapshot}
+        tournament={tournament}
         players={players}
         onPlayAgain={handlePlayAgain}
         onNextTournamentRound={handleNextTournamentRound}

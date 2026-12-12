@@ -183,9 +183,27 @@ export function canReturnToLobby(room: PublicRoomState): boolean {
   return isDraw(room);
 }
 
+/** 진행 중인 승부만 두 폰의 동의로 중단할 수 있다. 공개 연출 중에는 기다린다. */
+export function canRequestExit(room: PublicRoomState): boolean {
+  const series = safeParse<{ phase: string; deadline: number | null }>(room.seriesViewJson);
+  if (series) return series.deadline === null && series.phase !== 'series-finished';
+  return room.stage === 'game' && !isDraw(room);
+}
+
 function isDraw(room: PublicRoomState): boolean {
-  const view = safeParse<{ phase?: string; winner?: string }>(room.gameViewJson);
+  return drawnView(safeParse(room.gameViewJson));
+}
+
+function drawnView(value: unknown) {
+  const view = value as { phase?: string; winner?: string } | null;
   return view?.phase === 'draw' || view?.winner === 'draw';
+}
+
+type ExitAction = { type: 'ASK_EXIT' } | { type: 'ANSWER_EXIT'; id: string; accept: boolean };
+
+function readExitAction(input: PlayerInputMessage) {
+  const action = input.type === 'GAME_ACTION' ? safeParse<ExitAction>(input.payload?.actionJson) : null;
+  return action?.type === 'ASK_EXIT' || action?.type === 'ANSWER_EXIT' ? action : null;
 }
 
 function readSeriesAction(input: PlayerInputMessage) {
@@ -214,6 +232,7 @@ function seriesSnapshot(host: HostAuthoritativeState, s: SeriesHostState, now: n
     publicSnapshot: {
       ...host.publicSnapshot,
       revision, seriesViewJson: JSON.stringify(projectSeriesPublic(s)),
+      exitRequest: s.deadline !== null ? null : host.publicSnapshot.exitRequest ?? null,
       updatedAt: now,
     },
     privateSnapshots: { p1: privateOf('p1'), p2: privateOf('p2') },
@@ -325,6 +344,19 @@ export function validatePlayerInput(
   if (input.type === 'GAME_ACTION' && !seriesAction && getEngine(hostState.selectedGame) &&
       (input.sessionId !== hostState.publicSnapshot.sessionId || input.round !== hostState.round)) {
     return { status: 'duplicate' };
+  }
+
+  const exit = readExitAction(input);
+  if (exit) {
+    const room = hostState.publicSnapshot;
+    const request = room.exitRequest;
+    if (input.sessionId !== room.sessionId || !canRequestExit(room)) return { status: 'duplicate' };
+    if (exit.type === 'ASK_EXIT') return { status: request ? 'duplicate' : 'accepted' };
+    if (!request || exit.id !== request.id) return { status: 'duplicate' };
+    if (exit.accept === false || (exit.accept === true && request.by !== role)) {
+      return { status: 'accepted' };
+    }
+    return { status: 'invalid', reason: '상대의 동의가 필요합니다.' };
   }
 
   if (seriesAction || hostState.seriesJson) {
@@ -444,6 +476,16 @@ export function applyValidatedInput(
     ...hostState.lastInputId,
     [role]: input.inputId,
   };
+
+  const exit = readExitAction(input);
+  if (exit) {
+    if (exit.type === 'ANSWER_EXIT' && exit.accept === true) {
+      return { ...roomLobby(hostState, null, now), lastInputId: nextLastInputId };
+    }
+    const exitRequest = exit.type === 'ASK_EXIT' ? { by: role, id: input.inputId } : null;
+    return { ...hostState, lastInputId: nextLastInputId,
+      publicSnapshot: { ...hostState.publicSnapshot, exitRequest, updatedAt: now } };
+  }
 
   const seriesAction = readSeriesAction(input);
   if (seriesAction) {
@@ -742,6 +784,7 @@ export function projectEngineState(
       stage, round, revision, simultaneous,
       phase: 'engine',
       turn,
+      exitRequest: finished || drawnView(view) ? null : host.publicSnapshot.exitRequest ?? null,
       scores: engine.scores(engineState),
       pieces,
       winnerRole: outcome?.winner ?? null,
@@ -769,6 +812,7 @@ export function startEngineGame(host: HostAuthoritativeState, now: number = Date
       secretData: {},
       publicSnapshot: {
         ...host.publicSnapshot,
+        exitRequest: null,
         sessionId: (host.publicSnapshot.sessionId ?? 0) + 1,
         round: 1,
         winnerRole: null,

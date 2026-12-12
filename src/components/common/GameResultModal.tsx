@@ -1,13 +1,15 @@
 import { useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Crown, ArrowRight, RotateCcw, Home } from 'lucide-react';
-import type { GameResultSnapshot, PlayersMap } from '../../games/types';
+import type { GameResultSnapshot, PlayersMap, TournamentState } from '../../games/types';
+import { getGameById } from '../../games/registry';
 import { fireConfetti } from '../../utils/confetti';
 import { BorderBeamCard } from './BorderBeamCard';
 import { CountUpNumber } from './CountUpNumber';
 import { PieceBadge } from './PieceBadge';
 
 interface GameResultModalProps {
+  tournament: TournamentState | null;
   result: GameResultSnapshot | null;
   players: PlayersMap;
   onPlayAgain: () => void;
@@ -17,6 +19,7 @@ interface GameResultModalProps {
 
 export function GameResultModal({
   result,
+  tournament,
   players,
   onPlayAgain,
   onNextTournamentRound,
@@ -44,18 +47,18 @@ export function GameResultModal({
       aria-modal="true"
       aria-labelledby="game-result-title"
       data-testid="game-result-modal"
-      className="fixed inset-0 z-40 flex items-center justify-center bg-[#05070B]/88 p-4 backdrop-blur-sm sm:p-6"
+      className="fixed inset-0 z-40 flex overflow-y-auto bg-[#05070B]/88 p-4 backdrop-blur-sm sm:p-6"
     >
       <motion.div
         initial={{ opacity: 0, scale: 0.94, y: 12 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ duration: 0.28, ease: 'easeOut' }}
-        className="w-full max-w-lg"
+        className="m-auto w-full max-w-lg"
       >
         <BorderBeamCard
           active
           variant={isP1Winner ? 'gold' : 'steel'}
-          innerClassName="p-6 sm:p-8"
+          innerClassName="p-4 sm:p-7"
         >
           <div className="text-center">
             <div
@@ -73,7 +76,7 @@ export function GameResultModal({
               {result.isTournamentFinished
                 ? '결승전 최종 결과'
                 : result.isTournamentMatch
-                  ? `결승전 ${result.tournamentRoundNumber ?? 1}판 / 3판`
+                  ? `결승전 ${result.tournamentRoundNumber ?? 1}세트`
                   : '경기 결과'}
             </p>
 
@@ -98,8 +101,8 @@ export function GameResultModal({
           </div>
 
           {/* Piece Reward & Tournament Score */}
-          <div className="mt-6 grid grid-cols-1 gap-3 border-y border-[#283044] py-5 sm:grid-cols-2">
-            <div className="flex flex-col items-center justify-center border border-[#283044] bg-[#0B0D14] px-4 py-3.5 text-center">
+          <div className="mt-4 grid grid-cols-2 gap-2 border-y border-[#283044] py-3">
+            <div className="flex flex-col items-center justify-center border border-[#283044] bg-[#0B0D14] px-2 py-3 text-center">
               <span className="text-xs text-[#8B93A7]">획득 피스</span>
               <div className="mt-1.5">
                 <PieceBadge
@@ -112,13 +115,13 @@ export function GameResultModal({
               </div>
               {result.tournamentBonusPieces > 0 && (
                 <span className="mt-1 font-sans text-xs font-medium tabular-nums text-[#EAC46D]">
-                  승리 +{result.piecesAwarded} · 결승 우승 보너스 +
+                  세트 승리 +{result.piecesAwarded}<br/>우승 보너스 +
                   {result.tournamentBonusPieces}
                 </span>
               )}
             </div>
 
-            <div className="flex flex-col items-center justify-center border border-[#283044] bg-[#0B0D14] px-4 py-3.5 text-center">
+            <div className="flex flex-col items-center justify-center border border-[#283044] bg-[#0B0D14] px-2 py-3 text-center">
               <span className="text-xs text-[#8B93A7]">
                 {result.isTournamentMatch ? '결승전 스코어' : '현재 누적 피스'}
               </span>
@@ -147,13 +150,28 @@ export function GameResultModal({
                   />
                 </div>
               )}
-              <span className="mt-1 text-xs text-[#8B93A7]">
-                ● {players.player1.name} · ◆ {players.player2.name}
-              </span>
+              <div className="mt-1 flex w-full flex-col items-center text-xs leading-5">
+                <span className="max-w-full truncate text-[#EAC46D]">● {players.player1.name}</span>
+                <span className="max-w-full truncate text-[#93B5D6]">◆ {players.player2.name}</span>
+              </div>
             </div>
           </div>
 
 
+          {tournament && <ol className="mt-3 space-y-1 text-sm">
+            {tournament.selectedGames.map((id, i) => {
+              const record = tournament.history[i];
+              const next = !tournament.championId && i === tournament.history.length;
+              return <li key={id} className="flex items-center gap-3 bg-black/20 px-3 py-2">
+                <span className="shrink-0 text-[#aaaebd]">{i+1}세트</span>
+                <b className="shrink-0">{getGameById(id).title}</b>
+                <span className="ml-auto truncate" style={{color: record?.winnerId === 'player2' ? '#afd3f9' : '#e7c682'}}>
+                  {record ? players[record.winnerId].name + ' 승' : next ? '다음 경기' : tournament.championId ? '미진행' : '대기'}
+                </span>
+              </li>;
+            })}
+          </ol>}
+          {!tournament && result.scoreSummary && <p className="mt-3 text-center text-sm">{result.scoreSummary}</p>}
           {/* Actions */}
           <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
             {result.isTournamentMatch && !result.isTournamentFinished ? (
@@ -162,7 +180,7 @@ export function GameResultModal({
                 onClick={onNextTournamentRound}
                 className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 bg-[#D4A84B] px-5 py-3 text-sm font-bold text-[#0B0D14] transition-colors hover:bg-[#EAC46D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A84B] whitespace-nowrap"
               >
-                <span>다음 결승 라운드 진행</span>
+                <span>다음 세트 시작</span>
                 <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
               </button>
             ) : (

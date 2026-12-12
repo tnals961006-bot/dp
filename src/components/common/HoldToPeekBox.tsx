@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useCallback, useState, type ReactNode } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 
 interface HoldToPeekBoxProps {
@@ -11,7 +11,7 @@ interface HoldToPeekBoxProps {
 
 /**
  * Anti-peeking secret information box for living-room side-by-side play.
- * Content remains blurred until the player actively holds down their finger/pointer.
+ * Content remains hidden until the player actively holds down their finger/pointer.
  */
 export function HoldToPeekBox({
   children,
@@ -23,7 +23,15 @@ export function HoldToPeekBox({
   const [peeking, setPeeking] = useState<boolean>(false);
 
   const reveal = () => setPeeking(true);
-  const conceal = () => setPeeking(false);
+  const conceal = useCallback(() => setPeeking(false), []);
+  useEffect(() => {
+    window.addEventListener('blur', conceal);
+    document.addEventListener('visibilitychange', conceal);
+    return () => {
+      window.removeEventListener('blur', conceal);
+      document.removeEventListener('visibilitychange', conceal);
+    };
+  }, [conceal]);
 
   return (
     <div
@@ -31,7 +39,8 @@ export function HoldToPeekBox({
       tabIndex={0}
       aria-pressed={peeking}
       aria-label={`${label}. ${hint}`}
-      onPointerDown={reveal}
+      onContextMenu={(event) => event.preventDefault()}
+      onPointerDown={(event) => { if (event.button === 0) reveal(); }}
       onPointerUp={conceal}
       onPointerLeave={conceal}
       onPointerCancel={conceal}
@@ -58,9 +67,8 @@ export function HoldToPeekBox({
     >
       {/* Underlying Secret Content */}
       <div
-        className={`transition-all duration-150 ${
-          peeking ? 'blur-0 opacity-100' : 'blur-md opacity-25 pointer-events-none'
-        }`}
+        aria-hidden={!peeking}
+        className={peeking ? '' : 'invisible pointer-events-none'}
       >
         {children}
       </div>

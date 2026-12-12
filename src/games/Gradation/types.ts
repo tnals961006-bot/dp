@@ -49,7 +49,7 @@ export type GradationPhase =
   | 'turn-second'
   | 'round-reveal'
   | 'tie-decision'
-  | 'sudden-death-p1'
-  | 'sudden-death-p2'
+  | 'sudden-death-hide'
+  | 'sudden-death-guess'
   | 'sudden-death-reveal'
   | 'finished';

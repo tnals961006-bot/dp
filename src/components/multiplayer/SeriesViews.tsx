@@ -13,7 +13,7 @@ import {
 import { recordFinal, celebrateOnce, finalEarnings, seasonProfile } from '../../multiplayer/seriesSeason';
 import { RoundGuide } from './RoundGuide';
 import { fireConfetti } from '../../utils/confetti';
-import { GameEmblem } from '../common/GameEmblem';
+import { GameArt } from '../common/GameArt';
 import { HoldToConfirmButton } from '../common/HoldToConfirmButton';
 import { ChamferBox, PIECE_IMG } from './arena/Arena';
 import './series.css';
@@ -29,10 +29,6 @@ const isReplay = (s: SeriesPublicView) => s.phase === 'set-result' && !!s.lineup
 function lastMoment(s: SeriesPublicView) {
   if (s.phase === 'series-finished') return s.lineup[s.currentSetIndex]?.moment;
   if (s.phase === 'set-result' && !isReplay(s)) return s.lineup[s.currentSetIndex - 1]?.moment;
-}
-
-function SeriesEmblem({ gameId, className }: { gameId: GameId; className: string }) {
-  return <GameEmblem gameId={gameId} className={className} accent={gameId === 'formula-light' ? '#93B5D6' : undefined} />;
 }
 
 function ColorName({ role, names }: { role: PlayerRole; names: Names }) {
@@ -124,7 +120,7 @@ function DraftTiles({ s }: { s: SeriesPublicView }) {
           <ChamferBox key={gameId} border={bannedBy.length ? '#D13838' : '#9D7A40'}
             className={bannedBy.length ? 'final-banned' : ''} innerClassName="final-tile">
             <span className="final-number font-display">0{i + 1}</span>
-            <SeriesEmblem gameId={gameId} className="final-icon" />
+            <GameArt id={gameId} className="final-icon" />
             <strong className="font-kr-display">{title(gameId)}</strong>
             {bannedBy.length ? <div className="final-seal">{bannedBy.map(r => P_STYLE[r].symbol + ' 제외').join('　')}</div>
               : <span>{GAME_HOOKS[gameId]}</span>}
@@ -147,7 +143,7 @@ function Lineup({ s, names }: { s: SeriesPublicView; names: Names }) {
             style={{ animationDelay: `${i * 410}ms` }} innerClassName="final-tile final-slot">
             <span className="final-origin"><Source slot={slot} /></span>
             <span className="font-kr-display">{i + 1}세트</span>
-            <SeriesEmblem gameId={slot.gameId} className="final-icon" />
+            <GameArt id={slot.gameId} className="final-icon" />
             <strong className="font-kr-display">{title(slot.gameId)}</strong>
             <div className="final-set-caption">
               {opening ? GAME_HOOKS[slot.gameId] :
@@ -285,7 +281,7 @@ export function SeriesPhone({ s, mine, role, names, paused, send }: {
                     aria-pressed={choice === id} onClick={() => setChoice(id)}
                     className="flex min-h-[88px] flex-col items-center justify-center gap-0.5 border border-white/15 bg-[#171411] px-1 py-2 text-[#F6EEDC] disabled:opacity-50"
                     style={choice === id ? { borderColor: color, background: color + '20', boxShadow: `inset 0 0 0 1px ${color}` } : undefined}>
-                    <SeriesEmblem gameId={id} className="h-8 w-8" />
+                    <GameArt id={id} className="h-10 w-16" />
                     <strong className="text-sm">{title(id)}</strong>
                     <span className={excluded ? 'text-xs text-[#FF9292]' : 'text-xs text-[#C9BDA5]'}>{excluded ? '제외됨' : GAME_HOOKS[id]}</span>
                   </button>
@@ -315,7 +311,7 @@ export function SeriesPhone({ s, mine, role, names, paused, send }: {
             onClick={() => send({ type: 'SERIES', command: 'LOBBY' })}>대기실로 돌아가기</button>}
           {s.lineup.map((slot, i) => (
             <div key={slot.gameId} className="flex items-center gap-3 border border-[#A98444]/60 bg-[#171411] p-3 text-[#F6EEDC]">
-              <SeriesEmblem gameId={slot.gameId} className="h-11 w-11 shrink-0" />
+              <GameArt id={slot.gameId} className="h-11 w-16 shrink-0" />
               <div className="min-w-0">
                 <p className="text-xs text-[#C9BDA5]">{i + 1}세트　<Source slot={slot} /></p>
                 <strong className="font-kr-display text-lg">{title(slot.gameId)}{slot.gameId === 'card-janggi' && ' · 단판'}</strong>

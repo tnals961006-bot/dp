@@ -42,7 +42,7 @@
   background-image: radial-gradient(ellipse at 50% 0%, #633e1e66, transparent 90%) !important;
 }
 .final-tile .final-number { position: absolute; top: .7em; left: 1.2em; font-size: 1.35em; color: #cfa55b; }
-.final-icon { height: 6.4em; width: 6.4em; }
+.final-icon { height: 6.4em; width: 9em; filter: drop-shadow(0 .35em .5em #0007); }
 .final-tile strong { font-size: 2.2em; }
 .final-tile > span:last-child { color: #cfc2a7; font-size: 1.28em; }
 .final-banned .final-icon, .final-banned strong { opacity: .38; }
@@ -63,7 +63,7 @@
   box-shadow: 0 0 1em #d13838;
 }
 .final-slot { gap: .7em; }
-.final-slot .final-icon { height: 9.5em; width: 9.5em; }
+.final-slot .final-icon { height: 9.5em; width: 13.5em; }
 .final-slot .final-origin { font-size: 1.25em; padding: .2em 1em; color: #cfbf9e; border: 1px solid #ad864c90; }
 .final-slot > span:nth-child(2) { font-size: 1.7em; color: #eac46d; }
 .final-set-caption { font-size: 1.6em; font-weight: 700; overflow-wrap: anywhere; }
@@ -99,3 +99,24 @@
 }
 /* 공용 무대의 진행은 두 폰이 담당한다. 게임별 공개 타이머는 그대로 실행한다. */
 .series-board [data-tv-advance] { display: none; }
+
+/* 판과 조작 위치를 유지하고 종목별로 무대 가장자리의 빛과 질감만 바꾼다. */
+.duel-stage { background-image: var(--texture, none), radial-gradient(ellipse at 50% 0%, var(--glow, transparent), transparent 78%) !important; }
+.stage-gradation { --glow: #b3bdce22; --texture: linear-gradient(90deg,#0a0b1099,transparent 50%,#0a0b1099); }
+.stage-hit-stay { --glow: #19695850; --texture: repeating-linear-gradient(45deg,#cfefdc06 0 1px,transparent 1px 4px); }
+.stage-point-omok { --glow: #95602d44; --texture: repeating-linear-gradient(0deg,#e4b06a09 0 1px,transparent 1px 1.7em),repeating-linear-gradient(90deg,#e4b06a09 0 1px,transparent 1px 1.7em); }
+.stage-formula-light { --glow: #366a9555; --texture: radial-gradient(#a8d6ff1a 1px,transparent 1.5px); background-size: 14px 14px,auto !important; }
+.stage-card-janggi { --glow: #9b383440; --texture: repeating-linear-gradient(135deg,#f3bd8508 0 2px,transparent 2px 20px); }
+.stage-wall-baduk { --glow: #56677c55; --texture: repeating-linear-gradient(90deg,#c6dbed08 0 2px,transparent 2px 4em); }
+.match-preview {position:absolute;inset:16em 5em 10em;display:grid;grid-template-columns:25em 1fr 25em;align-items:center;text-align:center;font-size:var(--u);gap:2em}
+.match-seat,.match-center {display:flex;flex-direction:column;align-items:center;min-width:0;justify-content:center;gap:.7em}
+.match-seat {border:1.5px solid;height:24em;padding:1em;transition:box-shadow .25s}
+.match-seat img {width:7em;filter:drop-shadow(0 0 1em #000a)}
+.match-seat strong {font-size:3em;max-width:100%;line-height:1.3}
+.match-seat span,.match-center small {font-size:1.35em}
+.match-seat b {margin-top:.3em;font-size:1.5em;padding:.32em 1.8em;background:#080c14ad}
+.match-center {height:100%;animation:draft-turn .45s both;color:#f2d18c;background:radial-gradient(#06080dfc,#06080db5 65%,transparent 76%)}
+.match-center .game-art {width:17em;height:11em;filter:drop-shadow(0 .8em 1em #000c)}
+.match-center strong {font-size:3.4em;color:#fff4dd;line-height:1.25;font-weight:900}
+.match-center span {font-size:1.65em;font-weight:700}
+.match-center p {font-size:1.32em;max-width:24em;color:#f7f2ee;word-break:keep-all}

@@ -39,9 +39,14 @@ test('only the winning phone can disclose its own hand in the correct round',()=
   assert.equal(hitPeak(view(fold(2)),peak),peak);
   assert.ok('error' in hs.apply(r.state,'p1',show));
 });
-test('gradation detects an actual change of leader through a tie',()=>{
-  const history=['p2','p1','p1','p1'].map((winner,i)=>({winner,round:i+1,p1:{value:6},p2:{value:5}}));
-  assert.equal(finalMoment('gradation',{history,sd:{}},'p1')?.badge,'3라운드 · 역전');
+test('gradation prefers the most recent close win and handles a tie-break',()=>{
+  const history=['p2','p1','p1','p1'].map((winner,i)=>({winner,round:i+1,p1:{value:i===0?4:6,slot:0},p2:{value:5,slot:3}}));
+  const result=finalMoment('gradation',{history,sd:{}},'p1')!;
+  assert.equal(result.badge,'4라운드 · 1 차이');
+  assert.equal(result.metrics[0].label,'● 검정');
+  assert.equal(result.metrics[2].value,'3 : 1');
+  history[3].p1.value = 9;
+  assert.equal(finalMoment('gradation',{history,sd:{}},'p1')!.badge,'3라운드 · 1 차이');
   assert.match(finalMoment('gradation',{history,sd:{duel:{hider:'p2'},values:{p1:9,p2:9}}},'p1')!.headline,/맞혔/);
 });
 test('only a stone on the winning line qualifies',()=>{

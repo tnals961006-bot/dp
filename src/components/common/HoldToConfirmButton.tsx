@@ -69,12 +69,20 @@ export function HoldToConfirmButton({
   }, []);
 
   useEffect(() => {
+    if (disabled) cancelHold();
+  }, [disabled, cancelHold]);
+
+  useEffect(() => {
+    window.addEventListener('blur', cancelHold);
+    document.addEventListener('visibilitychange', cancelHold);
     return () => {
+      window.removeEventListener('blur', cancelHold);
+      document.removeEventListener('visibilitychange', cancelHold);
       if (rafRef.current) {
         window.cancelAnimationFrame(rafRef.current);
       }
     };
-  }, []);
+  }, [cancelHold]);
 
   const startHold = useCallback(() => {
     if (disabled || holding) return;
@@ -118,6 +126,7 @@ export function HoldToConfirmButton({
         if (e.button !== 0 && e.pointerType === 'mouse') return;
         startHold();
       }}
+      onBlur={cancelHold}
       onPointerUp={cancelHold}
       onPointerLeave={cancelHold}
       onContextMenu={(e) => e.preventDefault()}

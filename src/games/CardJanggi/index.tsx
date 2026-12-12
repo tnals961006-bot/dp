@@ -205,13 +205,14 @@ function PlayerCycleStrip({
 }
 
 export function CardJanggiGame({
+  inFinals,
   players,
   sound,
   onGameEnd,
   onRequestCurtain,
 }: GameModuleProps) {
   const [phase, setPhase] = useState<CardJanggiPhase>('options');
-  const [mode, setMode] = useState<MatchMode>('bo3');
+  const [mode, setMode] = useState<MatchMode>(inFinals ? 'single' : 'bo3');
   const [roundNumber, setRoundNumber] = useState<number>(1);
   const [roundWins, setRoundWins] = useState<Record<PlayerId, number>>({
     player1: 0,
@@ -511,6 +512,17 @@ export function CardJanggiGame({
     roundWins.player1,
     roundWins.player2,
   ]);
+
+  if (inFinals && phase === 'options') {
+    return (
+      <section className="m-auto max-w-md text-center">
+        <Crown className="mx-auto mb-5 text-[#efd18f]" size={42} />
+        <h2 className="font-kr-display text-2xl font-bold">카드 장기 · 단판 승부</h2>
+        <p className="my-5 text-sm text-[#c7d4e5]">상대의 왕을 잡거나 내 왕이 상대 본진에 들어가면 이깁니다.</p>
+        <button className="club-cta mx-auto" onClick={handleStartMatch}>행마 카드 배치하기</button>
+      </section>
+    );
+  }
 
   if (phase === 'options') {
     return (

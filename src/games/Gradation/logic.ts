@@ -186,3 +186,14 @@ export function determineMatchWinner(
   if (scores.player2 > scores.player1) return 'player2';
   return null;
 }
+
+/** 정규전에서 이미 공개한 두 검정 통으로 단 한 번만 심리전을 한다. */
+export function blackTubeChoices(row: number[]): [number, number] {
+  return [row[0], row[TOTAL_TUBES - 1]];
+}
+
+export function blackTubeWinner<T extends string>(
+  hider: T, guesser: T, hidden: number, guess: number
+): T {
+  return hidden === guess ? guesser : hider;
+}

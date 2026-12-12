@@ -43,6 +43,7 @@ export interface NumericActionBounds {
 }
 
 export interface PrivatePlayerState {
+  revision?: number;
   seriesViewJson?: string;
   sessionId?: number;
   canAct: boolean;
@@ -58,6 +59,9 @@ export interface PrivatePlayerState {
 }
 
 export interface PublicRoomState {
+  revision?: number;
+  simultaneous?: boolean;
+  exitRequest?: { by: PlayerRole; id: string } | null;
   momentJson?: string | null;
   seriesViewJson?: string;
   sessionId?: number;
@@ -80,6 +84,7 @@ export interface PublicRoomState {
 }
 
 export interface HostAuthoritativeState {
+  nextHider?: PlayerRole;
   /** TV만 접근 가능한 밴·픽 원본. 각 화면에는 투영한 값만 전송한다. */
   seriesJson?: string;
   roomCode: string;

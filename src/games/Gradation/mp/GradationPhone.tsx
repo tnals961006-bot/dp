@@ -27,6 +27,7 @@ export function GradationPhone({ role, view, publicView, names, sound, send }: E
   const me = view as GradPrivateView | null;
   const pub = publicView as {
     phase: GradPhase;
+    revealing?: boolean;
     round: number;
     totalRounds: number;
     mover: PlayerRole | null;
@@ -182,13 +183,13 @@ export function GradationPhone({ role, view, publicView, names, sound, send }: E
                   sound.click();
                   setSdValue(d);
                 }}
-                className={`h-14 border font-display text-2xl font-bold tabular-nums ${
+                className={`h-14 border font-bold tabular-nums ${duel ? "text-base" : "font-display text-2xl"} ${
                   sdValue === d
                     ? 'border-[#D4A84B] bg-[#D4A84B]/15 text-[#EAC46D]'
                     : 'border-white/10 bg-[#0A0C12] text-[#F6EEDC]'
                 }`}
               >
-                {d}
+                {duel ? (d === duel.choices[0] ? '낮은 쪽 · ' : '높은 쪽 · ') : ''}{d}
               </button>
             ))}
           </div>
@@ -206,7 +207,8 @@ export function GradationPhone({ role, view, publicView, names, sound, send }: E
       )}
 
       {/* 진행 버튼 (공용 화면에서도 누를 수 있음) */}
-      {pub.phase === 'round-reveal' && (
+      {pub.revealing && <p role="status" className="text-center text-[#F5DC93]">두 통의 숫자를 공개합니다.</p>}
+      {pub.phase === 'round-reveal' && !pub.revealing && (
         <button
           type="button"
           onClick={() => send({ type: 'NEXT' })}
@@ -224,7 +226,7 @@ export function GradationPhone({ role, view, publicView, names, sound, send }: E
           서든데스 시작
         </button>
       )}
-      {pub.phase === 'sd-reveal' && (
+      {pub.phase === 'sd-reveal' && !pub.revealing && (
         <button
           type="button"
           onClick={() => send({ type: 'SD_NEXT' })}

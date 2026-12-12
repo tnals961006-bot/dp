@@ -16,6 +16,7 @@ interface PickView {
 
 interface GradPublicView {
   phase: GradPhase;
+  revealing?: boolean;
   round: number;
   totalRounds: number;
   firstMover: PlayerRole;
@@ -219,7 +220,14 @@ export function GradationDisplay({ view, names, sound, onAction }: EngineDisplay
             <p className="font-display text-sm font-semibold tracking-[0.3em] text-[#E56B5E]">
               {duel ? `검정 통 읽기 · ${duel.choices.join(' 또는 ')}` : `서든데스 ${v.sd.round}차전`}
             </p>
-            <div className="mt-5 flex justify-center gap-16">
+            {duel && v.phase === 'sd-commit' ? (
+              <div className="mt-4 flex flex-col items-center gap-3">
+                <TubeVisual spec={TUBE_SPECS[0]} value={null} hidden />
+                <p className="text-xl text-[#F6EEDC]">{v.sd.submitted[duel.hider]
+                  ? `${names[duel.hider === 'p1' ? 'p2' : 'p1']}님, 상대가 숨긴 숫자는 어느 쪽일까요?`
+                  : `${names[duel.hider]}님이 검정 통 하나를 고르고 있습니다.`}</p>
+              </div>
+            ) : <div className="mt-5 flex justify-center gap-16">
               {ROLES.map((r) => (
                 <div key={r} className="flex flex-col items-center">
                   <p className="mb-2 font-kr-display font-bold" style={{ color: P_STYLE[r].text }}>
@@ -237,7 +245,7 @@ export function GradationDisplay({ view, names, sound, onAction }: EngineDisplay
                   </motion.div>
                 </div>
               ))}
-            </div>
+            </div>}
           </div>
         )}
 
@@ -253,7 +261,7 @@ export function GradationDisplay({ view, names, sound, onAction }: EngineDisplay
 
         {/* 진행 버튼 */}
         <div>
-          {v.phase === 'round-reveal' && (
+          {v.phase === 'round-reveal' && !v.revealing && (
             <ActionButton onClick={() => { sound.click(); onAction({ type: 'NEXT' }); }}>
               {v.round < v.totalRounds ? `${v.round + 1}라운드 시작` : '최종 결과 보기'}
             </ActionButton>
@@ -263,7 +271,7 @@ export function GradationDisplay({ view, names, sound, onAction }: EngineDisplay
               서든데스 시작
             </ActionButton>
           )}
-          {v.phase === 'sd-reveal' && (
+          {v.phase === 'sd-reveal' && !v.revealing && (
             <ActionButton onClick={() => { sound.click(); onAction({ type: 'SD_NEXT' }); }}>
               결과 판정
             </ActionButton>

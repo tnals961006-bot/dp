@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import type { EnginePhoneProps } from '../../../multiplayer/views';
 import { P_STYLE } from '../../../multiplayer/views';
 import type { PlayerRole } from '../../../multiplayer/types';
@@ -53,6 +54,15 @@ function Panel({
   );
 }
 
+function DecisionClock({ deadline }: { deadline: number }) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 200);
+    return () => window.clearInterval(timer);
+  }, []);
+  return <span className="tabular-nums">{Math.max(0, Math.min(8, Math.ceil((deadline - now) / 1000)))}초 후 자동 비공개</span>;
+}
+
 export function HitStayPhone({
   role,
   view,
@@ -67,7 +77,7 @@ export function HitStayPhone({
 
   const st = P_STYLE[role];
   const opp: PlayerRole = role === 'p1' ? 'p2' : 'p1';
-  const myTurn = pub.turn === role;
+  const myTurn = pub.turn === role || (!!pub.fold?.decideBy && pub.fold.winner === role);
   const betting = pub.phase === 'betting-1' || pub.phase === 'betting-2';
   const winnerRole: PlayerRole | null = pub.showdown?.winnerId
     ? pub.showdown.winnerId === 'player1'
@@ -177,11 +187,33 @@ export function HitStayPhone({
         </p>
       </Panel>
 
+      {pub.phase === 'fold-result' && pub.fold && (
+        <div className="space-y-2 border border-[#A98444]/60 bg-[#181510] p-3 text-center text-sm text-[#F5DC93]">
+          <p>{names[pub.fold.winner]} · 팟 {pub.fold.pot}칩{pub.fold.net != null && ` · 순이익 +${pub.fold.net}칩`}</p>
+          {pub.fold.decideBy ? pub.fold.winner === role ? (
+            <>
+              <p className="text-xs text-[#D9CFBB]"><DecisionClock deadline={pub.fold.decideBy} /></p>
+              <div className="grid grid-cols-2 gap-2">
+                <button type="button" className="min-h-14 border border-[#D9BE7E] font-bold"
+                  onClick={() => send({ type: 'KEEP_HAND', round: pub.round })}>비밀로 유지</button>
+                <HoldToConfirmButton variant={role === 'p1' ? 'gold' : 'steel'}
+                  onConfirm={() => send({ type: 'SHOW_HAND', round: pub.round })}
+                  hint="0.6초 길게 누르기">내 패 공개</HoldToConfirmButton>
+              </div>
+            </>
+          ) : <p role="status">상대가 공개 여부를 정하고 있어요.</p> : (
+            <p role="status">{pub.fold.revealed
+              ? `공개한 패　${pub.hands[pub.fold.winner].map(c => c.value).join(' + ')} = ${pub.hands[pub.fold.winner].reduce((sum, c) => sum + (c.value ?? 0), 0)}`
+              : '승자의 패는 비공개입니다.'}</p>
+          )}
+        </div>
+      )}
+
       {/* 내 보유 카드 */}
       {me.hand.length > 0 && (
         <Panel>
           <p className="mb-2.5 font-sans text-xs text-[#9CA3AF]">
-            내 카드 (비공개 카드는 내 화면에서만 표시)
+            {pub.fold?.revealed && pub.fold.winner === role || pub.showdown ? '내 카드 · 공개됨' : '내 카드 · 뒷면 카드는 나만 볼 수 있어요'}
           </p>
           <div className="flex flex-wrap gap-2">
             {me.hand.map((c) => (
@@ -261,16 +293,8 @@ export function HitStayPhone({
         </div>
       )}
 
-      {pub.phase === 'fold-result' && pub.fold?.winner === role && !pub.fold.revealed && (
-        <HoldToConfirmButton variant={role === 'p1' ? 'gold' : 'steel'}
-          onConfirm={() => send({ type: 'SHOW_HAND', round: pub.round })}
-          hint="0.6초 길게 누르면 모두에게 공개됩니다">
-          내 패 공개
-        </HoldToConfirmButton>
-      )}
-
       {/* 라운드 종료 후 다음 단계 */}
-      {(pub.phase === 'showdown' || pub.phase === 'fold-result') && (
+      {(pub.phase === 'showdown' || (pub.phase === 'fold-result' && !pub.fold?.decideBy)) && (
         <button
           type="button"
           onClick={() => send({ type: 'FINISH_ROUND' })}

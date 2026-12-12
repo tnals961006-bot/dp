@@ -62,6 +62,7 @@ test('match ends after 5 rounds with a winner or sudden death', () => {
     if (s.phase === 'tie-decision') s = ok(E.apply(s, 'display', { type: 'SUDDEN' }));
     s = ok(E.apply(s, 'display', { type: 'ROLL' }, rng));
     s = ok(E.apply(s, s.turn, { type: 'FOLD' }));
+    s = ok(E.apply(s, s.fold!.winner, { type: 'KEEP_HAND', round: s.round }));
     s = ok(E.apply(s, 'display', { type: 'FINISH_ROUND' }));
   }
   assert.ok(E.outcome(s));

@@ -1,0 +1,156 @@
+.club {
+  --cream:#f7f2e8;
+  --honey:#f2d798;
+  background:radial-gradient(ellipse 75% 38% at 50% 0,#19243b66,transparent),#080c14;
+  min-height:100dvh;
+  color:var(--cream);
+  padding:0 max(4vw,calc(50% - 590px));
+  padding-bottom:env(safe-area-inset-bottom);
+}
+.club-head,.club-bar,.club-tools,.club-options,.club-head h1,.club-head [role=tablist],.club-head button,.club-options button,.duel-kicker,.duel-side,.duel-side label,.club-cta,.shelf-time,.shelf-tag {display:flex;align-items:center}
+.club-head {display:grid;grid-template-columns:1fr auto 1fr;padding:14px 0;gap:12px}
+.club-head h1 {font-size:clamp(17px,1.62vw,24px);font-weight:700;letter-spacing:.04em;gap:10px;color:var(--honey);white-space:nowrap}
+.club-head [role=tablist] {border:1px solid #b3c6e137; background:#070a10aa;padding:3px;gap:3px;border-radius:6px}
+.club-head [role=tab] {white-space:nowrap;justify-content:center;gap:8px;padding:0 18px;height:37px;color:#a5b3c8;font-weight:650;font-size:14px;border-radius:3px}
+.club-head [role=tab] svg {width:17px}
+.club-head [aria-selected=true] {background:linear-gradient(#303642,#202734);box-shadow:inset 0 0 0 1px #edd39763;color:var(--honey)}
+.club-tools {justify-self:end;gap:8px}
+.club-tools>button {width:42px;height:42px;justify-content:center;border:1px solid #bdc9ff26;color:var(--honey)}
+.club-stage {position:relative;isolation:isolate;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;min-height:clamp(188px,29vh,300px);padding:22px 4%;background-size:cover;background-position:50% 50%;border:1px solid #bea5758c;box-shadow:inset 0 0 40px #040612}
+.club-stage::before {content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#2c2114e8,#110e0bd0 26%,#10101744 50%,#0b1526d1 74%,#0d2034e8),linear-gradient(#080c1540,#080c1540 64%,#080c15ae)}
+.club-stage::after {content:"";position:absolute;inset:auto 0 0;height:3px;background:linear-gradient(90deg,#ffe2a3,#ab7532 47%,#f3e9df 50%,#377eb8 53%,#bee1ff)}
+.duel-center {text-align:center;display:grid;justify-items:center;gap:7px}
+.duel-kicker {font-size:12px;color:#f2e1bb;letter-spacing:.18em;gap:12px;font-weight:600}
+.duel-kicker i {width:25px;height:1px;background:#c0a475}
+.duel-center strong,.club-bar h2,.game-shelf strong,.duel-side input {font-family:var(--font-kr-display);font-weight:900;letter-spacing:-.045em}
+.duel-center strong {font-size:clamp(26px,2.75vw,40px);line-height:1.4;text-shadow:0 2px 20px #ecba5240}
+.club-cta {position:relative;overflow:hidden;justify-content:center;gap:10px;margin-top:6px;font:bold 16px var(--font-sans);background:linear-gradient(#fff1c5,#e3bd73 65%,#c89c56);color:#201408;min-height:46px;padding:0 32px;box-shadow:inset 0 0 0 1px #fff0bc;clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)}
+.club-cta::after {content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 38%,#fff9,transparent 62%);animation:club-shine 6s infinite;pointer-events:none}
+@keyframes club-shine {0%,70%{transform:translateX(-120%)}100%{transform:translateX(120%)}}
+.duel-side {--light:237 184 93;min-width:0;gap:clamp(6px,1vw,18px);color:#f7d899;animation:hdp-plate-left .6s both}
+.duel-side.blue {--light:111 179 255;flex-direction:row-reverse;text-align:right;color:#afdaff;animation-name:hdp-plate-right}
+.duel-side img {width:clamp(60px,7.5vw,106px);filter:drop-shadow(0 0 16px rgb(var(--light)/.4));flex-shrink:0}
+.duel-side>div {min-width:0}
+.duel-side label {gap:8px;max-width:210px;cursor:text}
+.duel-side.gold label {flex-direction:row-reverse}
+.duel-side label svg {flex-shrink:0;opacity:.8}
+.duel-side input {width:100%;min-width:0;text-align:inherit;text-overflow:ellipsis;color:var(--cream);font-size:clamp(19px,2.15vw,31px);outline:none;border-bottom:1px solid transparent}
+.duel-side input:is(:focus,:hover) {border-color:currentColor}
+.duel-side span {font-size:14px;font-weight:500}
+.duel-side b {font-size:25px;font-variant-numeric:tabular-nums}
+.club-bar {min-height:76px;gap:15px}
+.club-bar h2 {font-size:24px}
+.club-bar>span,.club-options {font-size:13px;color:#adb7c8}
+.club-options {margin-left:auto;gap:18px}
+.club-options button {gap:6px;min-height:42px}
+.club-options button:last-child {color:var(--honey)}
+.club-options svg {width:15px}
+.game-shelf {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.game-shelf button {--rgb:159 190 229;position:relative;isolation:isolate;overflow:hidden;text-align:left;min-height:clamp(142px,21vh,210px);padding:16px 5.6%;display:flex;flex-direction:column;align-items:flex-start;background:linear-gradient(110deg,#111825 10%,#111825b8 49%,transparent 80%),radial-gradient(ellipse at 85% 44%,rgb(var(--rgb)/.34),transparent 68%),#0e1420;border:1px solid rgb(var(--rgb)/.32);transition:.25s;border-radius:3px}
+.game-shelf [data-game=hit-stay] {--rgb:229 114 107}
+.game-shelf [data-game=formula-light] {--rgb:181 151 247}
+.game-shelf [data-game=wall-baduk] {--rgb:111 176 246}
+.game-shelf [data-game=card-janggi] {--rgb:241 183 90}
+.game-shelf [data-game=point-omok] {--rgb:112 195 228}
+.game-shelf button::before {content:"";position:absolute;inset:0;z-index:-2;background:repeating-linear-gradient(120deg,transparent 0 13px,rgb(var(--rgb)/.075) 14px,transparent 15px);mask-image:linear-gradient(90deg,transparent 15%,black)}
+.game-shelf button::after {content:"";position:absolute;inset:0 auto auto 0;height:2px;width:16%;background:rgb(var(--rgb));transition:width .3s}
+.game-shelf .game-art {position:absolute;z-index:-1;width:46%;right:-1%;top:50%;transform:translateY(-50%);filter:drop-shadow(0 10px 12px #04060ccc);transition:transform .38s}
+.shelf-tag {gap:8px;font-weight:650;letter-spacing:.07em;color:rgb(var(--rgb));font-size:12px}
+.shelf-tag i {width:15px;height:1px;background:currentColor}
+.game-shelf strong {font-size:clamp(23px,2vw,32px);margin-top:auto;text-shadow:0 2px 6px #060b15}
+.shelf-hook {font-size:clamp(12px,1vw,15px);color:#ced7e5;text-shadow:0 1px 4px #080c14;max-width:61%;word-break:keep-all;line-height:1.4}
+.shelf-time {margin-top:auto;gap:5px;color:#bcc8da;font-size:12px;padding-top:7px}
+.shelf-time svg:last-child {margin-left:7px;color:rgb(var(--rgb))}
+.club footer {text-align:center;padding:18px 0;font-size:11px;color:#8b94a5}
+.club footer a {text-decoration:underline}
+@media(hover:hover) {
+  .game-shelf button:hover {transform:translateY(-3px);border-color:rgb(var(--rgb)/.87)}
+  .game-shelf button:hover::after {width:100%}
+  .game-shelf button:hover .game-art {transform:translate(-4%,-52%) scale(1.08)}
+  .club-head button:hover,.club-cta:hover,.club-options button:hover {filter:brightness(1.24)}
+}
+@media(max-width:1023px){
+  .game-shelf {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .club-head [role=tab] {padding:0 10px}
+  .duel-side {flex-direction:column!important;gap:1px;text-align:center!important}
+  .duel-side label {position:relative}
+  .duel-side label svg {position:absolute;right:0;top:-12px}
+}
+@media(max-width:850px){
+  .club-head {grid-template-columns:1fr auto;padding:10px 0;gap:9px}
+  .club-head [role=tablist] {grid-row:2;grid-column:1/-1}
+  .club-head [role=tab] {flex:1}
+}
+@media(max-width:639px){
+  .club {padding-inline:12px}
+  .club-head h1 {font-size:clamp(14px,4.4vw,20px);gap:6px}
+  .club-head h1 svg {width:29px}
+  .club-stage {min-height:0;padding:12px 6px 16px;grid-template-columns:1fr 1fr;row-gap:10px}
+  .club-stage::before {background:linear-gradient(90deg,#231910c9,#0a101770,#0b192ed9)}
+  .duel-side,.duel-side.blue {flex-direction:row!important;text-align:left!important;gap:4px}
+  .duel-side.blue {flex-direction:row-reverse!important;text-align:right!important}
+  .duel-side input {font-size:clamp(15px,4.25vw,22px)}
+  .duel-side label svg {display:none}
+  .duel-side label {border-bottom:1px dashed #ffeecc4a}
+  .duel-side img {width:30%}
+  .duel-side span {font-size:11px}
+  .duel-side b {font-size:17px}
+  .duel-center {grid-row:2;grid-column:1/-1;display:flex;justify-content:center;gap:10px}
+  .duel-kicker {display:none}
+  .duel-center strong {font-size:clamp(15px,4.5vw,22px)}
+  .duel-center p {font-size:12px}
+  .club-cta {padding:0 12px;gap:6px;font-size:14px;min-height:43px;margin:0}
+  .club-bar {min-height:57px;gap:6px}
+  .club-bar h2 {font-size:19px}
+  .club-bar>span {display:none}
+  .club-options {gap:13px;font-size:12px}
+  .game-shelf {gap:9px}
+  .game-shelf button {min-height:clamp(154px,20dvh,190px);padding:10px 12px}
+  .game-shelf button::before {mask-image:none;opacity:.7}
+  .game-shelf .game-art {width:auto;height:48%;top:34%;right:4%;filter:drop-shadow(0 5px 9px #04060ca8)}
+  .shelf-tag {font-size:10px;gap:3px;letter-spacing:0}
+  .shelf-tag i {width:7px}
+  .shelf-time {position:absolute;left:12px;top:30px;font-size:11px;padding:0}
+  .shelf-time svg:last-child {display:none}
+  .game-shelf strong {font-size:clamp(17px,4.7vw,23px);line-height:1.35}
+  .shelf-hook {font-size:11.5px;max-width:100%;min-height:2.65em;line-height:1.35;margin-top:3px}
+}
+.draft-room {width:min(94vw,600px);margin:auto;max-height:94dvh;overscroll-behavior:contain;padding:0 clamp(15px,4vw,30px) 23px;border:1px solid #ad8d54;color:#fff4de;background:radial-gradient(ellipse at 50% 0,#212c42,transparent 70%),#0f1421;text-align:center;word-break:keep-all;overflow-wrap:anywhere}
+.draft-room::backdrop {background:#02040adc;backdrop-filter:blur(7px)}
+.draft-room header {display:flex;align-items:center;gap:8px;font-weight:700;color:#efd18f;border-bottom:1px solid #ecd4a42e;font-size:14px}
+.draft-room header button {height:52px;width:44px;margin-left:auto;display:grid;place-items:center}
+.draft-room h2 {font:900 clamp(21px,4vw,29px) var(--font-kr-display);margin:22px auto 8px;letter-spacing:-.04em}
+.draft-room p,.draft-room span:not(button span) {font:500 14px/1.55 var(--font-sans);color:#c7d4e5}
+.draft-intro {display:grid;gap:8px;text-align:left;margin:22px 0}
+.draft-intro>div {background:#080e1978;border:1px solid #d8dfed28;padding:12px 15px;display:grid;gap:4px}
+.draft-intro b {color:#f1cc89}
+.draft-room .club-cta {margin:20px auto 0;width:100%;min-height:51px}
+.draft-room button:disabled {opacity:.4}
+.draft-alt {font-size:14px;min-height:44px;margin-top:10px;color:#cfdaec;text-decoration:underline;text-underline-offset:4px}
+.draft-pass {display:grid;justify-items:center;padding:32px 0 22px;gap:10px}
+.draft-pass h2 {margin:0}
+.draft-grid,.draft-lineup {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:18px 0}
+.draft-grid button,.draft-lineup div {display:grid;justify-items:center;gap:2px;padding:10px 3px;border:1px solid #ffffff2e;background:#141f30}
+.draft-grid button[aria-pressed=true] {border-color:#edc36f;background:#513917;box-shadow:inset 0 0 0 1px #edc36f}
+.draft-grid .game-art,.draft-lineup .game-art {width:90%;max-height:68px}
+.draft-grid span,.draft-lineup div span {font-size:12px!important}
+.draft-lineup div {animation:draft-turn .5s ease-out both}
+@keyframes draft-turn {from{transform:perspective(500px) rotateY(-85deg);opacity:0}to{transform:none;opacity:1}}
+@media(max-width:480px){
+  .draft-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .draft-grid .game-art {max-height:44px}
+  .draft-grid button {padding:6px 2px}
+  .draft-grid b,.draft-lineup b {font-size:14px}
+}
+
+@media(max-width:359px){
+  .club-head [role=tab] {padding:0 7px;font-size:13px}
+  .game-shelf .game-art {height:39%;top:35%;right:1%}
+  .game-shelf button {padding-inline:9px}
+  .shelf-time {left:9px}
+  .shelf-hook {font-size:11px}
+}
+@media(prefers-reduced-motion:reduce){
+  .club-cta::after,.duel-side,.draft-lineup div {animation:none}
+  .game-shelf button,.game-shelf .game-art {transition:none}
+}

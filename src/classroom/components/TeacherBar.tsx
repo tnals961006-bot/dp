@@ -1,4 +1,4 @@
-import {BookOpen,Maximize,Minimize,Volume2,VolumeX,Pause,Play,TimerReset,Undo2,SkipForward,SlidersHorizontal,Download,Settings,Flag} from 'lucide-react'
+import {Clapperboard,BookOpen,Maximize,Minimize,Volume2,VolumeX,Pause,Play,TimerReset,Undo2,SkipForward,SlidersHorizontal,Download,Settings,Flag} from 'lucide-react'
 import {useEffect,useRef,useState} from 'react'
 import type {ReactNode} from 'react'
 import type {GameState} from '../tower/types'
@@ -51,6 +51,7 @@ export function TeacherBar({s,act,muted,full,canSave}:{s:GameState;act:(a:string
   const play=timed(s),practice=s.phase==='practice'
   const canUndo=(s.phase==='challenge'&&s.round.moves.length>0)||['undercut','ready'].includes(s.phase)||s.phase==='judge'&&s.round.moves.length===bid(s.round)?.moves
   return <div className="teacher">
+    {practice&&<button className="watchGuide" onClick={()=>act('film')}><Clapperboard/>설명 영상</button>}
     <button onClick={()=>act('help')}><BookOpen/>게임 방법</button>
     <button onClick={()=>act('setup')}><Settings/>게임 설정</button>
     {s.phase==='explain'&&s.settings.lesson&&s.round.result!=='void'&&<button className="on" onClick={()=>act('bonus')}>최소 풀이 +1 · {s.round.bonus?.length??0}모둠</button>}

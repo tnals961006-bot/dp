@@ -213,3 +213,16 @@ body{margin:0;overflow:hidden;background:#090c18}
 .bonusLog{font-size:19px;margin-top:6px}
 .setup .bottomRow p{font-size:20px}
 .playback small{max-width:470px}
+.stage .watchGuide{background:#373043;border-color:#dcb36a;color:#ffe1a0}
+.film{position:absolute;inset:0;z-index:30;background:#060a16;display:grid;grid-template-rows:80px 738px 82px}
+.filmHead,.filmChapters,.filmEnd{display:flex;align-items:center;justify-content:center;gap:20px}
+.filmHead{padding:0 42px;background:#141c33}
+.filmHead b{color:var(--gold);font-size:29px;margin-right:auto}
+.filmHead span{color:#bec9e2;font-size:22px}
+.filmBody{position:relative}
+.film video{display:block;margin:auto;width:1312px;height:738px;background:#000;touch-action:manipulation}
+.filmChapters{background:#141c33}
+.filmChapters button{min-width:233px}
+.filmChapters button[aria-pressed=true]{background:#ffda82;color:#21182a}
+.filmEnd{position:absolute;inset:0;background:#070c20db}
+.filmEnd button{min-height:70px}

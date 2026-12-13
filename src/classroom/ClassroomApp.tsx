@@ -1,3 +1,4 @@
+import {GuideFilm} from './components/GuideFilm'
 import {useEffect,useRef,useState,type ReactNode} from 'react'
 import {X} from 'lucide-react'
 import {AutoFit} from '../components/multiplayer/arena/AutoFit'
@@ -163,7 +164,7 @@ export function ClassroomApp(){
     <div className="bottomRow"><button onClick={close}>취소</button><button className="gold" onClick={()=>{changes.forEach((v,i)=>{if(v!==s.teams[i].score)dispatch({type:'ADJUST_SCORE',teamId:i,delta:v-s.teams[i].score})});close()}}>저장</button></div></>
    if(panel==='hint')return <><h2>한 번에 13을 만드는 법</h2><p>처음 배치에서 A 탑의 맨 아래 5를 누르고, 아래의 <b>뒤집기</b>를 누르세요. A에 다시 놓으면 위에서부터 5 × 2 + 3이 돼요.</p><button className="gold" onClick={()=>{close();act('reset')}}>처음 배치로 연습</button></>
    return <div className="rules">
-    <h2>수식의 탑 · 게임 방법</h2>
+    <h2>수식의 탑 · 게임 방법　<button className="watchGuide" onClick={()=>show('film')}>45분 모둠전 설명 영상</button></h2>
     <div className="example">
      <div><b>맨 위는 숫자 하나, 아래는 모두 기호 블록</b>
       <p>탑 하나의 층수와 계산한 값이 목표와 모두 같아야 해요.</p></div>
@@ -190,7 +191,7 @@ export function ClassroomApp(){
  </div>
  {s.paused&&!panel&&!busy&&<div className="pauseBox"><h2>잠시 멈춤</h2><span>{s.round.no}라운드 · 남은 시간 {s.left}초</span><button className="gold" onClick={()=>act('pause')}>계속하기</button><Hold act={()=>act('more')}>30초 연장</Hold><button onClick={()=>act('setup')}>게임 설정</button></div>}
  {notice&&<div className="note" role="status">{notice}</div>}
- {(panel||busy)&&<div className="overlay"><section role="dialog" aria-modal="true" className={'sheet '+(panel==='setup'||panel==='help'?'large':'')}>
+ {panel==='film'?<GuideFilm close={close}/>:(panel||busy)&&<div className="overlay"><section role="dialog" aria-modal="true" className={'sheet '+(panel==='setup'||panel==='help'?'large':'')}>
     {!busy&&panel!=='setup'&&<button aria-label="닫기" className="dismiss" onClick={close}><X/></button>}{content()}
  </section></div>}
  </div>
